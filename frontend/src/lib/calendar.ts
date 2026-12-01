@@ -86,10 +86,6 @@ export function isFuture(date: string, today: string): boolean {
   return date > today;
 }
 
-export function isPast(date: string, today: string): boolean {
-  return date < today;
-}
-
 export interface CalendarSummary {
   done: number;
   focusMinutes: number;

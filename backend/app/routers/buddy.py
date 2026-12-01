@@ -20,14 +20,9 @@ router = APIRouter(prefix="/api/ai/buddy", tags=["buddy"])
 BUDDY_INTERVAL = 3.0
 _last_call: dict[int, float] = {}
 
-PERSONAS = {
-    "robot": (
-        "无情机器人",
-        "你是效率至上的机器人，只给结论和可执行步骤，不寒暄。",
-    ),
-}
-# 现在只剩机器人一个角色，人设不再由前端切换
-BOT_LABEL, BOT_STYLE = PERSONAS["robot"]
+# 只剩机器人一个角色，人设不再由前端切换
+BOT_LABEL = "无情机器人"
+BOT_STYLE = "你是效率至上的机器人，只给结论和可执行步骤，不寒暄。"
 
 MAX_TASKS = 5
 MAX_POINTS = 5

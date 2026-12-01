@@ -68,10 +68,6 @@ export function layout(nodes: GalaxyNode[]): Record<string, Point> {
   return Object.fromEntries(centers);
 }
 
-export function positionsVisible(nodes: GalaxyNode[]): boolean {
-  return nodes.length > 0;
-}
-
 /* ---------------- 缩放与平移 ---------------- */
 
 export interface ViewTransform {

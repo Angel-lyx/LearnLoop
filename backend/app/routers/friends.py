@@ -15,7 +15,6 @@ from ..schemas_friends import (
     FriendRequestCreate,
     FriendRequestRead,
     FriendSearchHit,
-    FriendSummary,
     FriendsOverview,
 )
 
