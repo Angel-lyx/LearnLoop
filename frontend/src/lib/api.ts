@@ -286,6 +286,13 @@ export const focusApi = {
     api.post<RoomMessage>(`/focus/rooms/${code.toUpperCase()}/messages`, {
       content,
     }),
+  uploadFile: (code: string, file: File) =>
+    postFile<RoomMessage>(
+      `/focus/rooms/${code.toUpperCase()}/messages/upload`,
+      file,
+    ),
+  fileUrl: (code: string, messageId: number) =>
+    `/api/focus/rooms/${code.toUpperCase()}/messages/${messageId}/file`,
 };
 
 export const arenaApi = {

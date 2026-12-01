@@ -72,6 +72,7 @@ def migrate(target: Engine) -> None:
         _recover_subject(conn)
         _migrate_legacy_setting(conn)
         _add_scope_columns(conn)
+        _add_room_message_columns(conn)
         _migrate_subject_unique(conn)
         _create_indexes(conn)
 
@@ -215,6 +216,28 @@ def _add_scope_columns(conn: Connection) -> None:
         columns = _columns(conn, table)
         if columns and "user_id" not in columns:
             conn.exec_driver_sql(f'ALTER TABLE "{table}" ADD COLUMN user_id INTEGER')
+
+
+def _add_room_message_columns(conn: Connection) -> None:
+    """自习室消息加附件能力：老库里的 roommessage 还只有 content。
+
+    create_all 不会给已存在的表加列，所以这里显式补。ADD COLUMN 允许空值，
+    老消息的 kind 交给默认值 text 兜底。
+    """
+    columns = _columns(conn, "roommessage")
+    if not columns:
+        return
+    additions = {
+        "kind": 'VARCHAR(8) NOT NULL DEFAULT \'text\'',
+        "file_name": "VARCHAR(200)",
+        "file_size": "INTEGER",
+        "storage_name": "VARCHAR(64)",
+    }
+    for column, ddl in additions.items():
+        if column not in columns:
+            conn.exec_driver_sql(
+                f'ALTER TABLE "roommessage" ADD COLUMN "{column}" {ddl}'
+            )
 
 
 def _ensure_index(

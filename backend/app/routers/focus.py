@@ -1,9 +1,13 @@
 from datetime import date, datetime, timedelta
+from pathlib import Path
+from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlmodel import Session, select
 
 from ..auth import get_current_user, owned
+from ..config import settings
 from ..db import get_session
 from ..models import (
     FocusMember,
@@ -33,6 +37,50 @@ FOCUS_POINTS = 15
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 CODE_LENGTH = 6
 ONLINE_SECONDS = 90
+
+# 自习室可以发的附件：图片走缩略图展示，文档走下载卡片
+ROOM_IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+ROOM_FILE_EXT = {".pdf", ".doc", ".docx", ".ppt", ".pptx", ".txt", ".md", ".csv", ".zip"}
+ROOM_IMAGE_MAX = 5 * 1024 * 1024
+ROOM_FILE_MAX = 20 * 1024 * 1024
+
+# 下载时的 Content-Type，缺省按二进制流处理
+ROOM_MEDIA_TYPE = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+    ".pdf": "application/pdf",
+    ".txt": "text/plain; charset=utf-8",
+    ".md": "text/markdown; charset=utf-8",
+    ".csv": "text/csv; charset=utf-8",
+    ".zip": "application/zip",
+}
+
+
+def _room_member(session: Session, room: FocusRoom, user: User) -> FocusMember:
+    """必须是房间成员才能发消息、看附件。"""
+    member = session.exec(
+        select(FocusMember).where(
+            FocusMember.room_id == room.id, FocusMember.user_id == user.id
+        )
+    ).first()
+    if member is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "先加入这个自习室才能发言")
+    return member
+
+
+def _message_payload(row: RoomMessage, username: str) -> dict:
+    return {
+        "id": row.id,
+        "username": username,
+        "content": row.content,
+        "kind": row.kind or "text",
+        "file_name": row.file_name,
+        "file_size": row.file_size,
+        "created_at": row.created_at,
+    }
 
 
 def _naive(moment: datetime) -> datetime:
@@ -221,12 +269,7 @@ def send_message(
     session.add(message)
     session.commit()
     session.refresh(message)
-    return {
-        "id": message.id,
-        "username": user.username,
-        "content": message.content,
-        "created_at": message.created_at,
-    }
+    return _message_payload(message, user.username)
 
 
 @router.get("/rooms/{code}/messages", response_model=list[RoomMessageRead])
@@ -254,14 +297,96 @@ def list_messages(
         ).all()
     }
     return [
-        {
-            "id": row.id,
-            "username": users[row.user_id].username if row.user_id in users else "同学",
-            "content": row.content,
-            "created_at": row.created_at,
-        }
+        _message_payload(row, users[row.user_id].username if row.user_id in users else "同学")
         for row in rows
     ]
+
+
+@router.post(
+    "/rooms/{code}/messages/upload",
+    response_model=RoomMessageRead,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_room_file(
+    code: str,
+    file: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """自习室发图片或文档。图片单独限制 5MB，其它文档 20MB。"""
+    room = _room_or_404(session, code)
+    if room.closed:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "这个自习室已经关闭")
+    _room_member(session, room, user)
+
+    filename = (file.filename or "unnamed").strip() or "unnamed"
+    suffix = Path(filename).suffix.lower()
+    if suffix in ROOM_IMAGE_EXT:
+        kind = "image"
+        limit = ROOM_IMAGE_MAX
+    elif suffix in ROOM_FILE_EXT:
+        kind = "file"
+        limit = ROOM_FILE_MAX
+    else:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            f"不支持的文件类型：{suffix or '无扩展名'}",
+        )
+
+    data = await file.read()
+    if not data:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "文件是空的")
+    if len(data) > limit:
+        raise HTTPException(
+            status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            f"文件超过 {limit // (1024 * 1024)} MB 上限",
+        )
+
+    uploads_dir = settings.uploads_dir
+    uploads_dir.mkdir(parents=True, exist_ok=True)
+    storage_name = f"room-{uuid4().hex}{suffix}"
+    (uploads_dir / storage_name).write_bytes(data)
+
+    message = RoomMessage(
+        room_id=room.id,
+        user_id=user.id,
+        content=filename[:200],
+        kind=kind,
+        file_name=filename[:200],
+        file_size=len(data),
+        storage_name=storage_name,
+    )
+    session.add(message)
+    session.commit()
+    session.refresh(message)
+    return _message_payload(message, user.username)
+
+
+@router.get("/rooms/{code}/messages/{message_id}/file")
+def download_room_file(
+    code: str,
+    message_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> FileResponse:
+    """下载自习室里的附件。只有房间成员能取。"""
+    room = _room_or_404(session, code)
+    _room_member(session, room, user)
+
+    message = session.get(RoomMessage, message_id)
+    if message is None or message.room_id != room.id or not message.storage_name:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "附件不存在")
+
+    path = settings.uploads_dir / message.storage_name
+    if not path.exists():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "附件已被清理")
+
+    suffix = Path(message.storage_name).suffix.lower()
+    return FileResponse(
+        path,
+        media_type=ROOM_MEDIA_TYPE.get(suffix, "application/octet-stream"),
+        filename=message.file_name or "附件",
+    )
 
 
 @router.post(

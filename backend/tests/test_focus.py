@@ -171,3 +171,84 @@ def test_chat_rejects_blank_content(client):
         f"/api/focus/rooms/{code}/messages", json={"content": "   "}
     )
     assert response.status_code == 422
+
+
+PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"0" * 64
+
+
+def test_room_upload_image_and_download(client, other_client):
+    code = client.post("/api/focus/rooms", json={}).json()["code"]
+    other_client.post(f"/api/focus/rooms/{code}/join")
+
+    uploaded = client.post(
+        f"/api/focus/rooms/{code}/messages/upload",
+        files={"file": ("notes.png", PNG_BYTES, "image/png")},
+    )
+    assert uploaded.status_code == 201, uploaded.text
+    body = uploaded.json()
+    assert body["kind"] == "image"
+    assert body["file_name"] == "notes.png"
+    assert body["file_size"] == len(PNG_BYTES)
+
+    # 同房间的另一个人既能看见消息，也能把附件取下来
+    rows = other_client.get(f"/api/focus/rooms/{code}/messages").json()
+    assert [row["kind"] for row in rows] == ["image"]
+
+    got = other_client.get(
+        f"/api/focus/rooms/{code}/messages/{body['id']}/file"
+    )
+    assert got.status_code == 200
+    assert got.content == PNG_BYTES
+    assert got.headers["content-type"].startswith("image/png")
+
+
+def test_room_upload_document_is_file_kind(client):
+    code = client.post("/api/focus/rooms", json={}).json()["code"]
+    uploaded = client.post(
+        f"/api/focus/rooms/{code}/messages/upload",
+        files={"file": ("资料.docx", b"PK\x03\x04dummy", "application/octet-stream")},
+    )
+    assert uploaded.status_code == 201, uploaded.text
+    assert uploaded.json()["kind"] == "file"
+    assert uploaded.json()["file_name"] == "资料.docx"
+
+
+def test_room_upload_rejects_unknown_type(client):
+    code = client.post("/api/focus/rooms", json={}).json()["code"]
+    response = client.post(
+        f"/api/focus/rooms/{code}/messages/upload",
+        files={"file": ("virus.exe", b"MZ", "application/octet-stream")},
+    )
+    assert response.status_code == 400
+
+
+def test_room_upload_requires_membership(client, other_client):
+    code = client.post("/api/focus/rooms", json={}).json()["code"]
+    blocked = other_client.post(
+        f"/api/focus/rooms/{code}/messages/upload",
+        files={"file": ("a.png", PNG_BYTES, "image/png")},
+    )
+    assert blocked.status_code == 403
+
+
+def test_room_download_requires_membership(client, other_client):
+    code = client.post("/api/focus/rooms", json={}).json()["code"]
+    message_id = client.post(
+        f"/api/focus/rooms/{code}/messages/upload",
+        files={"file": ("a.png", PNG_BYTES, "image/png")},
+    ).json()["id"]
+
+    blocked = other_client.get(
+        f"/api/focus/rooms/{code}/messages/{message_id}/file"
+    )
+    assert blocked.status_code == 403
+
+
+def test_room_upload_rejects_oversized_image(client):
+    code = client.post("/api/focus/rooms", json={}).json()["code"]
+    too_big = PNG_BYTES + b"0" * (5 * 1024 * 1024)
+    response = client.post(
+        f"/api/focus/rooms/{code}/messages/upload",
+        files={"file": ("big.png", too_big, "image/png")},
+    )
+    assert response.status_code == 413

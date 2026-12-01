@@ -66,6 +66,13 @@ function clearSavedRoom(): void {
   }
 }
 
+function formatSize(bytes: number | null): string {
+  if (!bytes || bytes <= 0) return "";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export default function FocusPage() {
   const [params] = useSearchParams();
   const [mode, setMode] = useState<Mode>("countdown");
@@ -84,6 +91,8 @@ export default function FocusPage() {
   const [messages, setMessages] = useState<RoomMessage[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [sending, setSending] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const fileInput = useRef<HTMLInputElement | null>(null);
 
   const lastTick = useRef(Date.now());
   const recorded = useRef(false);
@@ -321,6 +330,19 @@ export default function FocusPage() {
       showToast("消息没发出去，稍后再试");
     } finally {
       setSending(false);
+    }
+  }
+
+  async function sendFile(file: File) {
+    if (!room || uploading) return;
+    setUploading(true);
+    try {
+      await focusApi.uploadFile(room.code, file);
+      setMessages(await focusApi.messages(room.code));
+    } catch {
+      showToast("附件没发出去：图片限 5MB、文档限 20MB，且只能是常见格式");
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -576,13 +598,58 @@ export default function FocusPage() {
                     messages.map((message) => (
                       <div key={message.id} className="text-[12px] leading-relaxed">
                         <span className="text-ink-400">{message.username}：</span>
-                        <span className="text-ink-800">{message.content}</span>
+                        {message.kind === "image" && room ? (
+                          <a
+                            href={focusApi.fileUrl(room.code, message.id)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-block align-middle"
+                          >
+                            <img
+                              src={focusApi.fileUrl(room.code, message.id)}
+                              alt={message.file_name ?? "图片"}
+                              className="inline-block max-h-28 rounded-md border border-[#e5ddca]"
+                            />
+                          </a>
+                        ) : message.kind === "file" && room ? (
+                          <a
+                            href={focusApi.fileUrl(room.code, message.id)}
+                            className="text-[#7a5b1e] underline-offset-2 hover:underline"
+                          >
+                            📄 {message.file_name}
+                            <span className="ml-1 text-ink-400">
+                              {formatSize(message.file_size)}
+                            </span>
+                          </a>
+                        ) : (
+                          <span className="text-ink-800">{message.content}</span>
+                        )}
                       </div>
                     ))
                   )}
                 </div>
 
                 <div className="mt-2 flex gap-2">
+                  <input
+                    ref={fileInput}
+                    type="file"
+                    accept=".png,.jpg,.jpeg,.webp,.gif,.pdf,.doc,.docx,.ppt,.pptx,.txt,.md,.csv,.zip"
+                    className="hidden"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = "";
+                      if (file) void sendFile(file);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInput.current?.click()}
+                    disabled={uploading || sending}
+                    title="发送图片或文档"
+                    className="rounded-lg border border-[#e5ddca] bg-white px-3 py-2 text-[12px] text-ink-600 disabled:opacity-50"
+                  >
+                    {uploading ? "上传中…" : "📎"}
+                  </button>
                   <input
                     value={chatInput}
                     onChange={(event) => setChatInput(event.target.value)}

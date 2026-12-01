@@ -33,4 +33,7 @@ class RoomMessageRead(BaseModel):
     id: int
     username: str
     content: str
+    kind: str = "text"
+    file_name: str | None = None
+    file_size: int | None = None
     created_at: datetime

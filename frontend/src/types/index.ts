@@ -255,6 +255,10 @@ export interface RoomMessage {
   id: number;
   username: string;
   content: string;
+  /** text：纯文字；image / file：带附件，content 里放文件名 */
+  kind: "text" | "image" | "file";
+  file_name: string | null;
+  file_size: number | null;
   created_at: string;
 }
 

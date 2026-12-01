@@ -238,6 +238,11 @@ class RoomMessage(SQLModel, table=True):
     room_id: int = Field(index=True, foreign_key="focusroom.id")
     user_id: int = Field(index=True, foreign_key="user.id")
     content: str = Field(max_length=500)
+    # text：纯文字；image / file：带附件，content 存文件名
+    kind: str = Field(default="text", max_length=8)
+    file_name: str | None = Field(default=None, max_length=200)
+    file_size: int | None = Field(default=None)
+    storage_name: str | None = Field(default=None, max_length=64)
     created_at: datetime = Field(default_factory=utcnow)
 
 
