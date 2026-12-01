@@ -38,3 +38,7 @@ Thumbs.db
 # test / coverage
 coverage/
 frontend/e2e/artifacts/
+
+# 原始素材（成品已复制到 frontend/src/assets/focus/posters）
+/自习室文案图片/
+/主页文案句子图片/
