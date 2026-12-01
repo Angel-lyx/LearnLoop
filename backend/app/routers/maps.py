@@ -9,6 +9,7 @@ from ..models import Exam, Material, MindMap, Mistake, Subject, User, utcnow
 from ..schemas_study import MindMapCreate, MindMapRead, MindMapUpdate
 from ..services.deps import get_llm
 from ..services.llm import MAP_SYSTEM, LLMClient, LLMError
+from ..services.pet import award_safe
 
 router = APIRouter(prefix="/api", tags=["maps"])
 
@@ -77,6 +78,9 @@ def create_map(
         data=json.dumps(tree, ensure_ascii=False),
     )
     session.add(mindmap)
+    session.flush()
+    # 新建导图一次性计分；之后编辑同一份导图不重复发
+    award_safe(session, user.id, "map", str(mindmap.id))
     session.commit()
     session.refresh(mindmap)
     return _to_read(mindmap)
@@ -195,6 +199,8 @@ async def generate_map(
         data=json.dumps(tree, ensure_ascii=False),
     )
     session.add(mindmap)
+    session.flush()
+    award_safe(session, user.id, "map", str(mindmap.id))
     session.commit()
     session.refresh(mindmap)
     return _to_read(mindmap)

@@ -7,6 +7,7 @@ from ..auth import get_current_user, owned
 from ..db import get_session
 from ..models import Mistake, Subject, User, utcnow
 from ..schemas import MistakeCreate, MistakeRead, MistakeUpdate
+from ..services.pet import award_safe
 
 router = APIRouter(prefix="/api", tags=["mistakes"])
 
@@ -119,6 +120,9 @@ def update_mistake(
             [variant.model_dump() for variant in payload.variants], ensure_ascii=False
         )
     if payload.status is not None:
+        # 同一道错题只奖励一次「消灭」，反复改状态不会重复发分
+        if payload.status == "mastered" and mistake.status != "mastered":
+            award_safe(session, user.id, "mistake", str(mistake.id))
         mistake.status = payload.status
     mistake.updated_at = utcnow()
     session.add(mistake)

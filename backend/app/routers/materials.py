@@ -11,6 +11,7 @@ from ..config import settings
 from ..db import get_session
 from ..models import Annotation, Material, Subject, User, utcnow
 from ..schemas import AnnotationRead, AnnotationUpsert, MaterialRead
+from ..services.pet import award_annotation
 
 router = APIRouter(prefix="/api", tags=["materials"])
 
@@ -187,6 +188,8 @@ def upsert_annotation(
             page=page,
             payload=payload.payload,
         )
+        # 只有「这一页第一次被批注」才计分，反复保存同一页不重复发
+        award_annotation(session, user.id, material_id, page)
     else:
         annotation.payload = payload.payload
         annotation.updated_at = utcnow()

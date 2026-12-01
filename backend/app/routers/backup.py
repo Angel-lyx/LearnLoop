@@ -20,11 +20,13 @@ from ..models import (
     Material,
     MindMap,
     Mistake,
+    PointEntry,
     ScoreRule,
     StudyPlan,
     Subject,
     Task,
     User,
+    UserPet,
 )
 
 router = APIRouter(prefix="/api/backup", tags=["backup"])
@@ -70,6 +72,8 @@ def export_backup(
     courses = _scoped(session, Course, user)
     rules = _scoped(session, ScoreRule, user)
     bonus = _scoped(session, BonusItem, user)
+    pet_rows = _scoped(session, UserPet, user)
+    point_entries = _scoped(session, PointEntry, user)
 
     annotations_by_material: dict[int, list[dict]] = {}
     for annotation in _scoped(session, Annotation, user):
@@ -98,6 +102,8 @@ def export_backup(
         "courses": _dump(courses),
         "rules": _dump(rules),
         "bonus": _dump(bonus),
+        "pet": _dump(pet_rows),
+        "points": _dump(point_entries),
         # API Key 属于凭证，不进备份包；换机器后重新填写即可
         "settings": {"score_weights": get_setting(session, user.id, WEIGHTS_KEY)},
     }
@@ -135,6 +141,8 @@ def _delete_user_data(session: Session, user: User) -> list[str]:
         Course,
         ScoreRule,
         BonusItem,
+        PointEntry,
+        UserPet,
     ):
         for row in _scoped(session, model, user):
             session.delete(row)
@@ -253,6 +261,12 @@ def _restore(
         session.add(_build(ScoreRule, _require_dict(raw, "rules"), user.id))
     for raw in manifest.get("bonus") or []:
         session.add(_build(BonusItem, _require_dict(raw, "bonus"), user.id))
+
+    # 精灵与积分流水：旧备份没有这两个键，缺了就跳过
+    for raw in manifest.get("pet") or []:
+        session.add(_build(UserPet, _require_dict(raw, "pet"), user.id))
+    for raw in manifest.get("points") or []:
+        session.add(_build(PointEntry, _require_dict(raw, "points"), user.id))
 
     weights = (manifest.get("settings") or {}).get("score_weights")
     if isinstance(weights, str) and weights.strip():

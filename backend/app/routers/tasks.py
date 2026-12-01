@@ -8,6 +8,7 @@ from ..auth import get_current_user, owned
 from ..db import get_session
 from ..models import Exam, Subject, Task, User
 from ..schemas_study import TaskCreate, TaskRead, TaskUpdate
+from ..services.pet import award_safe
 from ..services.planner import merge_today
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
@@ -104,6 +105,9 @@ def update_task(
     if payload.due_date is not None:
         task.due_date = payload.due_date
     if payload.done is not None:
+        # 只在「未完成 → 完成」时计分：取消勾选不扣分，重新勾也不会重复发
+        if payload.done and not task.done:
+            award_safe(session, user.id, "task", str(task.id))
         task.done = payload.done
     session.add(task)
     session.commit()

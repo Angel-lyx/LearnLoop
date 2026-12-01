@@ -28,6 +28,7 @@ from ..schemas_research import (
 )
 from ..services.deps import get_llm
 from ..services.llm import COURSE_SYSTEM, RULE_SYSTEM, LLMClient, LLMError
+from ..services.pet import award_safe
 from ..services.scores import (
     DIMENSIONS,
     CourseRow,
@@ -83,6 +84,8 @@ def create_course(
         term=payload.term.strip(),
     )
     session.add(course)
+    session.flush()
+    award_safe(session, user.id, "course", str(course.id))
     session.commit()
     session.refresh(course)
     return course
@@ -330,6 +333,8 @@ def create_bonus(
         note=payload.note.strip(),
     )
     session.add(item)
+    session.flush()
+    award_safe(session, user.id, "bonus", str(item.id))
     session.commit()
     session.refresh(item)
     return item

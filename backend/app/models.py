@@ -201,3 +201,33 @@ class DailyQuote(SQLModel, table=True):
     text: str = Field(max_length=200)
     source: str = Field(default="ai", max_length=16)  # ai / fallback
     created_at: datetime = Field(default_factory=utcnow)
+
+
+class UserPet(SQLModel, table=True):
+    """学习精灵的当前状态：累计积分、档位、连续天数、上次打卡日期。
+
+    积分以 PointEntry 流水为准，这里的 points 是同一事务里维护的汇总，读取时不用再求和。
+    """
+
+    user_id: int = Field(primary_key=True, foreign_key="user.id")
+    points: int = Field(default=0, ge=0)
+    tier: int = Field(default=1, ge=1, le=5)
+    streak_days: int = Field(default=0, ge=0)
+    last_checkin_on: date | None = Field(default=None)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class PointEntry(SQLModel, table=True):
+    """积分流水。唯一索引保证同一件事（同一任务、同一道错题、同一页批注）只发一次分。"""
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "rule", "ref_id", name="uq_point_user_rule_ref"),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True, foreign_key="user.id")
+    rule: str = Field(max_length=32)
+    ref_id: str = Field(max_length=64)
+    points: int = Field(ge=0)
+    day: date = Field(index=True)
+    created_at: datetime = Field(default_factory=utcnow)

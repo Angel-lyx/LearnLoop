@@ -31,6 +31,7 @@ from ..schemas_study import (
 )
 from ..services.deps import get_llm
 from ..services.llm import PLAN_SYSTEM, LLMClient, LLMError
+from ..services.pet import award_safe
 from ..services.planner import build_plan
 from .tasks import _to_read as task_to_read
 
@@ -102,6 +103,8 @@ def create_exam(
         scope=payload.scope.strip(),
     )
     session.add(exam)
+    session.flush()
+    award_safe(session, user.id, "exam", str(exam.id))
     session.commit()
     session.refresh(exam)
     return _to_read(exam, date.today())
@@ -519,6 +522,8 @@ async def generate_ai_plan(
             created.append(task)
 
     _save_plan(session, user.id, exam_id, summary, source_note, coverage, days)
+    # 同一场考试的计划只计一次分，重新生成不重复发
+    award_safe(session, user.id, "plan", str(exam_id))
     session.commit()
     for task in created:
         session.refresh(task)
@@ -568,6 +573,7 @@ def generate_plan(
         session.add(task)
         created.append(task)
 
+    award_safe(session, user.id, "plan", str(exam_id))
     session.commit()
     for task in created:
         session.refresh(task)
