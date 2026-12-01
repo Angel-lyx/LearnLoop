@@ -9,6 +9,9 @@ import type {
   AuthState,
   AuthUser,
   BonusItem,
+  BuddyMessage,
+  BuddyPersona,
+  BuddyReply,
   Course,
   DailyQuote,
   Dimension,
@@ -287,6 +290,11 @@ export const statsApi = {
   },
   galaxy: () =>
     api.get<{ nodes: GalaxyNode[]; links: GalaxyLink[] }>("/stats/galaxy"),
+};
+
+export const buddyApi = {
+  talk: (message: string, persona: BuddyPersona, history: BuddyMessage[]) =>
+    api.post<BuddyReply>("/ai/buddy", { message, persona, history }),
 };
 
 export const settingsApi = {

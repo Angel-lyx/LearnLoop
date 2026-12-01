@@ -11,6 +11,7 @@ from .routers import (
     arena,
     auth,
     backup,
+    buddy,
     ai,
     exams,
     focus,
@@ -74,6 +75,7 @@ def create_app(init_database: bool = True) -> FastAPI:
     app.include_router(materials.router)
     app.include_router(settings_router.router)
     app.include_router(ai.router)
+    app.include_router(buddy.router)
     app.include_router(arena.router)
     app.include_router(quote.router)
     app.include_router(pet.router)

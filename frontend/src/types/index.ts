@@ -254,6 +254,18 @@ export interface ArenaRunResult {
   awarded: number;
 }
 
+export type BuddyPersona = "senior" | "roast" | "robot";
+
+export interface BuddyMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface BuddyReply {
+  reply: string;
+  source: "ai" | "fallback";
+}
+
 export interface WrappedStats {
   range: { start: string; end: string };
   materials: number;

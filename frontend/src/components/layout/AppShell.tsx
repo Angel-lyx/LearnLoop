@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 
 import MusicPlayer from "../player/MusicPlayer";
+import BuddyBubble from "../pet/BuddyBubble";
 import PetDock from "../pet/PetDock";
 import QuoteCard from "./QuoteCard";
 import { useAuthStore } from "../../stores/authStore";
@@ -197,6 +198,7 @@ export default function AppShell() {
 
       <MusicPlayer />
       <PetDock />
+      <BuddyBubble />
     </div>
   );
 }

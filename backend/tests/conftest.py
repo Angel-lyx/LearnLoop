@@ -9,6 +9,7 @@ from app.auth import reset_throttle
 from app.config import settings
 from app.db import get_session
 from app.main import create_app
+from app.routers.buddy import reset_rate_limit as reset_buddy_limit
 
 DEFAULT_USERNAME = "tester"
 DEFAULT_PASSWORD = "learnloop-test-123"
@@ -53,8 +54,10 @@ def _build_client(monkeypatch, tmp_path) -> Iterator[TestClient]:
 @pytest.fixture(autouse=True)
 def _reset_login_throttle() -> Iterator[None]:
     reset_throttle()
+    reset_buddy_limit()
     yield
     reset_throttle()
+    reset_buddy_limit()
 
 
 @pytest.fixture(name="anon_client")
