@@ -71,3 +71,54 @@ export function layout(nodes: GalaxyNode[]): Record<string, Point> {
 export function positionsVisible(nodes: GalaxyNode[]): boolean {
   return nodes.length > 0;
 }
+
+/* ---------------- 缩放与平移 ---------------- */
+
+export interface ViewTransform {
+  scale: number;
+  x: number;
+  y: number;
+}
+
+export const MIN_SCALE = 0.6;
+export const MAX_SCALE = 3.5;
+
+export function initialView(): ViewTransform {
+  return { scale: 1, x: 0, y: 0 };
+}
+
+export function clampScale(scale: number): number {
+  return Math.min(Math.max(scale, MIN_SCALE), MAX_SCALE);
+}
+
+/** 以画布上的某个点为锚点缩放，保证光标下的内容不跑 */
+export function zoomAt(
+  view: ViewTransform,
+  factor: number,
+  anchorX: number,
+  anchorY: number,
+): ViewTransform {
+  const next = clampScale(view.scale * factor);
+  const ratio = next / view.scale;
+  return {
+    scale: next,
+    x: anchorX - (anchorX - view.x) * ratio,
+    y: anchorY - (anchorY - view.y) * ratio,
+  };
+}
+
+export function panBy(view: ViewTransform, dx: number, dy: number): ViewTransform {
+  return { ...view, x: view.x + dx, y: view.y + dy };
+}
+
+/** 画布坐标（0–1）换算到实际像素 */
+export function toWorld(
+  view: ViewTransform,
+  px: number,
+  py: number,
+): { x: number; y: number } {
+  return {
+    x: (px - view.x) / view.scale,
+    y: (py - view.y) / view.scale,
+  };
+}
