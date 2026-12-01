@@ -75,29 +75,46 @@ if (-not (Test-Port $port)) {
     Write-Host "==> 服务已在 $port 端口运行" -ForegroundColor DarkGray
 }
 
-Write-Host "==> 建立公网隧道" -ForegroundColor Cyan
 $log = Join-Path $env:TEMP "learnloop-tunnel.log"
-Remove-Item $log -ErrorAction SilentlyContinue
-
-# 关掉上一次留下的隧道
 $pidFile = Join-Path $env:TEMP "learnloop-tunnel.pid"
-if (Test-Path $pidFile) {
-    $oldPid = Get-Content $pidFile -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($oldPid) { Stop-Process -Id $oldPid -Force -ErrorAction SilentlyContinue }
+
+# 先看有没有已经可用、还能打开的隧道，有就直接复用，不再重建
+function Test-Url {
+    param([string]$Url)
+    try {
+        $r = Invoke-WebRequest -Uri $Url -TimeoutSec 8 -UseBasicParsing
+        return ($r.StatusCode -eq 200)
+    } catch {
+        return $false
+    }
 }
 
-# Cloudflare 免费隧道偶发 429（同一出口 IP 限流），失败就重试几次
-$cfArgs = @("tunnel", "--url", "http://127.0.0.1:$port", "--no-autoupdate")
 $url = $null
-for ($attempt = 1; $attempt -le 6 -and -not $url; $attempt++) {
-    Remove-Item $log, "$log.out" -ErrorAction SilentlyContinue
-    if ($attempt -gt 1) {
-        Write-Host "==> 第 $attempt 次重试隧道" -ForegroundColor DarkYellow
+$reused = $false
+if ((Test-Path $pidFile) -and (Test-Path $urlFile)) {
+    $alivePid = Get-Content $pidFile -ErrorAction SilentlyContinue | Select-Object -First 1
+    $candidate = (Get-Content $urlFile -ErrorAction SilentlyContinue | Select-Object -First 1)
+    if ($alivePid -and $candidate -and (Get-Process -Id $alivePid -ErrorAction SilentlyContinue)) {
+        if (Test-Url -Url $candidate) {
+            Write-Host "==> 已有一条可用隧道，直接复用" -ForegroundColor DarkGray
+            $url = $candidate
+            $reused = $true
+        }
     }
+}
+
+if (-not $url) {
+    Write-Host "==> 建立公网隧道（首次可能等 1~2 分钟让域名生效）" -ForegroundColor Cyan
+    Get-Process -Name cloudflared -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+    Remove-Item $log, "$log.out" -ErrorAction SilentlyContinue
+
+    $cfArgs = @("tunnel", "--url", "http://127.0.0.1:$port", "--no-autoupdate")
     $tunnel = Start-Process -FilePath $cloudflared -ArgumentList $cfArgs -RedirectStandardOutput "$log.out" -RedirectStandardError $log -WindowStyle Hidden -PassThru
     Set-Content -Path $pidFile -Value $tunnel.Id
 
-    $deadline = (Get-Date).AddSeconds(30)
+    # 等 cloudflared 打印地址
+    $deadline = (Get-Date).AddSeconds(45)
     while ((Get-Date) -lt $deadline -and -not $url) {
         Start-Sleep -Seconds 2
         if (Test-Path $log) {
@@ -105,36 +122,34 @@ for ($attempt = 1; $attempt -le 6 -and -not $url; $attempt++) {
             if ($m) { $url = $m.Matches[0].Value }
         }
     }
-    if ($url) {
-        # 地址出来了还要真的能打开，否则下一轮重试
-        $reachable = $false
-        $probe = (Get-Date).AddSeconds(25)
-        while ((Get-Date) -lt $probe -and -not $reachable) {
-            try {
-                $r = Invoke-WebRequest -Uri $url -TimeoutSec 8 -UseBasicParsing
-                $reachable = ($r.StatusCode -eq 200)
-            } catch {
-                $reachable = $false
-            }
-            if (-not $reachable) { Start-Sleep -Seconds 3 }
-        }
-        if (-not $reachable) {
-            Write-Host "==> 隧道地址打不开，重试" -ForegroundColor DarkYellow
-            Stop-Process -Id $tunnel.Id -Force -ErrorAction SilentlyContinue
-            $url = $null
-            Start-Sleep -Seconds 6
-        }
-    }
+
     if (-not $url) {
-        Stop-Process -Id $tunnel.Id -Force -ErrorAction SilentlyContinue
-        Start-Sleep -Seconds 6
+        Write-Host "隧道没拿到地址（多半是 Cloudflare 限流了，稍等几分钟再试）" -ForegroundColor Red
+        if (Test-Path $log) { Get-Content $log -Tail 5 }
+        exit 1
+    }
+
+    # 新域名要 1~2 分钟才生效，这里耐心等，不要重建
+    Write-Host "地址已分配：$url" -ForegroundColor DarkGray
+    Write-Host "正在等待域名生效（最长 150 秒，不要关窗口）..." -ForegroundColor DarkGray
+    $ok = $false
+    $probe = (Get-Date).AddSeconds(150)
+    $tick = 0
+    while ((Get-Date) -lt $probe -and -not $ok) {
+        Start-Sleep -Seconds 5
+        $tick += 5
+        if (Test-Url -Url $url) { $ok = $true }
+        elseif ($tick % 30 -eq 0) { Write-Host "  已等 $tick 秒，还没生效..." -ForegroundColor DarkGray }
+    }
+
+    if (-not $ok) {
+        Write-Host "等了 150 秒还是打不开，建议过几分钟再试（Cloudflare 免费隧道正在限流）" -ForegroundColor Red
+        exit 1
     }
 }
 
-if (-not $url) {
-    Write-Host "隧道没拿到地址，日志末尾：" -ForegroundColor Red
-    if (Test-Path $log) { Get-Content $log -Tail 8 }
-    exit 1
+if (-not $reused) {
+    Write-Host "==> 隧道已生效" -ForegroundColor Green
 }
 
 Write-Host ""
