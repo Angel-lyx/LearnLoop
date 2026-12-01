@@ -16,7 +16,8 @@ pytest-of-*/
 backend/data/
 # 本地起服务/跑 e2e 时的临时数据目录
 backend/.tmp-*/
-backend/tmp*/
+backend/tmp*
+backend/basetmp_*/
 
 # env / secrets
 .env
@@ -34,6 +35,10 @@ pnpm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# 本地录屏/演示视频（体积大，不入库）
+*.mp4
+*.mov
 
 # test / coverage
 coverage/
