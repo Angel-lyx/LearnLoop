@@ -1,13 +1,13 @@
 ﻿# 一键把 LearnLoop 暴露成一个公网链接（依赖这台电脑保持开机）
 #
-# 用法：右键「使用 PowerShell 运行」，或在桌面双击配套的 .cmd
+# 用法：桌面双击「学习圈-生成分享链接」
 #
 # 做的事：
 #   1. 8000 端口没在跑就先启动后端（FastAPI 同时托管前端产物）
-#   2. 开一条 serveo 隧道，拿一个公网 https 地址
-#   3. 地址写进桌面的「当前分享链接.txt」、复制到剪贴板、并用浏览器打开
+#   2. 用 cloudflared 开一条隧道，拿一个 https://xxx.trycloudflare.com 地址
+#   3. 地址写进桌面「当前分享链接.txt」、复制到剪贴板、并用浏览器打开
 #
-# 注意：地址每次重启都会变（serveo 免费版不支持固定子域名，除非登录绑定 SSH key）。
+# 注意：cloudflared 免费隧道每次启动地址都不同；电脑关机/休眠链接即失效。
 
 $ErrorActionPreference = "Stop"
 
@@ -16,7 +16,10 @@ $backend = Join-Path $root "backend"
 $python = Join-Path $backend ".venv\Scripts\python.exe"
 $dist = Join-Path $root "frontend\dist\index.html"
 $port = 8000
+$toolDir = Join-Path $env:LOCALAPPDATA "LearnLoop"
+$cloudflared = Join-Path $toolDir "cloudflared.exe"
 $urlFile = Join-Path ([Environment]::GetFolderPath("Desktop")) "当前分享链接.txt"
+$mirror = "https://gh-proxy.com/https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe"
 
 function Test-Port {
     param([int]$Port)
@@ -37,7 +40,7 @@ function Wait-Http {
     return $false
 }
 
-Write-Host "==> check env" -ForegroundColor Cyan
+Write-Host "==> 检查环境" -ForegroundColor Cyan
 if (-not (Test-Path $python)) {
     Write-Host "找不到后端虚拟环境：$python" -ForegroundColor Red
     Write-Host "请先在 backend 目录执行 python -m venv .venv 并安装 requirements.txt" -ForegroundColor Yellow
@@ -48,15 +51,23 @@ if (-not (Test-Path $dist)) {
     exit 1
 }
 
-$portUp = Test-Port -Port $port
-if (-not $portUp) {
+if (-not (Test-Path $cloudflared)) {
+    Write-Host "==> 首次使用，下载隧道客户端（约 55MB）" -ForegroundColor Cyan
+    New-Item -ItemType Directory -Force -Path $toolDir | Out-Null
+    curl.exe -L --ssl-no-revoke --max-time 300 -o $cloudflared $mirror
+    if (-not (Test-Path $cloudflared)) {
+        Write-Host "下载失败，请检查网络后重试" -ForegroundColor Red
+        exit 1
+    }
+}
+
+if (-not (Test-Port $port)) {
     Write-Host "==> 启动服务（端口 $port）" -ForegroundColor Cyan
     $env:DATA_DIR = Join-Path $backend "data"
     $env:SESSION_COOKIE_SECURE = "false"
-    $args = @("-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "$port", "--workers", "1")
-    Start-Process -FilePath $python -ArgumentList $args -WorkingDirectory $backend -WindowStyle Hidden
-    $ready = Wait-Http -Url "http://127.0.0.1:$port/" -Seconds 40
-    if (-not $ready) {
+    $srvArgs = @("-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "$port", "--workers", "1")
+    Start-Process -FilePath $python -ArgumentList $srvArgs -WorkingDirectory $backend -WindowStyle Hidden
+    if (-not (Wait-Http -Url "http://127.0.0.1:$port/" -Seconds 40)) {
         Write-Host "服务没起来" -ForegroundColor Red
         exit 1
     }
@@ -65,42 +76,44 @@ if (-not $portUp) {
 }
 
 Write-Host "==> 建立公网隧道" -ForegroundColor Cyan
-$log = Join-Path $env:TEMP "learnloop-share.log"
-$err = Join-Path $env:TEMP "learnloop-share.err.log"
-Remove-Item $log, $err -ErrorAction SilentlyContinue
+$log = Join-Path $env:TEMP "learnloop-tunnel.log"
+Remove-Item $log -ErrorAction SilentlyContinue
 
-$ssh = Join-Path $env:SystemRoot "System32\OpenSSH\ssh.exe"
-$sshArgs = @(
-    "-o", "StrictHostKeyChecking=no",
-    "-o", "UserKnownHostsFile=NUL",
-    "-o", "ExitOnForwardFailure=yes",
-    "-o", "ServerAliveInterval=30",
-    "-R", "80:127.0.0.1:$port",
-    "serveo.net"
-)
-# 先关掉上一次留下的隧道，避免越叠越多
-$pidFile = Join-Path $env:TEMP "learnloop-share.pid"
+# 关掉上一次留下的隧道
+$pidFile = Join-Path $env:TEMP "learnloop-tunnel.pid"
 if (Test-Path $pidFile) {
     $oldPid = Get-Content $pidFile -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($oldPid) { Stop-Process -Id $oldPid -Force -ErrorAction SilentlyContinue }
 }
 
-$tunnel = Start-Process -FilePath $ssh -ArgumentList $sshArgs -RedirectStandardOutput $log -RedirectStandardError $err -WindowStyle Hidden -PassThru
-Set-Content -Path $pidFile -Value $tunnel.Id
-
+# Cloudflare 免费隧道偶发 429（同一出口 IP 限流），失败就重试几次
+$cfArgs = @("tunnel", "--url", "http://127.0.0.1:$port", "--no-autoupdate")
 $url = $null
-$deadline = (Get-Date).AddSeconds(40)
-while ((Get-Date) -lt $deadline -and -not $url) {
-    Start-Sleep -Seconds 1
-    if (Test-Path $log) {
-        $m = Select-String -Path $log -Pattern "https://[a-z0-9\-]+\.serveousercontent\.com" -AllMatches | Select-Object -First 1
-        if ($m) { $url = $m.Matches[0].Value }
+for ($attempt = 1; $attempt -le 6 -and -not $url; $attempt++) {
+    Remove-Item $log, "$log.out" -ErrorAction SilentlyContinue
+    if ($attempt -gt 1) {
+        Write-Host "==> 第 $attempt 次重试隧道" -ForegroundColor DarkYellow
+    }
+    $tunnel = Start-Process -FilePath $cloudflared -ArgumentList $cfArgs -RedirectStandardOutput "$log.out" -RedirectStandardError $log -WindowStyle Hidden -PassThru
+    Set-Content -Path $pidFile -Value $tunnel.Id
+
+    $deadline = (Get-Date).AddSeconds(30)
+    while ((Get-Date) -lt $deadline -and -not $url) {
+        Start-Sleep -Seconds 2
+        if (Test-Path $log) {
+            $m = Select-String -Path $log -Pattern "https://[a-z0-9\-]+\.trycloudflare\.com" -AllMatches | Select-Object -First 1
+            if ($m) { $url = $m.Matches[0].Value }
+        }
+    }
+    if (-not $url) {
+        Stop-Process -Id $tunnel.Id -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Seconds 6
     }
 }
 
 if (-not $url) {
-    Write-Host "隧道没拿到地址，错误信息：" -ForegroundColor Red
-    if (Test-Path $err) { Get-Content $err -Tail 10 }
+    Write-Host "隧道没拿到地址，日志末尾：" -ForegroundColor Red
+    if (Test-Path $log) { Get-Content $log -Tail 8 }
     exit 1
 }
 
@@ -109,6 +122,7 @@ Write-Host "分享链接：" -ForegroundColor Green
 Write-Host $url -ForegroundColor Green
 Write-Host ""
 Write-Host "已写入桌面「当前分享链接.txt」并复制到剪贴板" -ForegroundColor DarkGray
+Write-Host "关闭这个窗口不会断开；要停就结束 cloudflared 进程。" -ForegroundColor DarkGray
 
 Set-Content -Path $urlFile -Value $url -Encoding UTF8
 Set-Clipboard -Value $url
