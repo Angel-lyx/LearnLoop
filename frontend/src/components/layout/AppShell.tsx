@@ -71,7 +71,7 @@ export default function AppShell() {
     <div className="flex min-h-screen">
       {/* 桌面侧栏 */}
       <aside
-        className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-paper-200 px-3 py-5 backdrop-blur-xl lg:flex"
+        className="sticky top-0 hidden h-screen w-72 shrink-0 flex-col border-r border-paper-200 px-3 py-5 backdrop-blur-xl lg:flex"
         style={{
           background:
             "linear-gradient(180deg, rgba(251,250,246,.92) 0%, rgba(238,236,246,.9) 100%)",
@@ -108,8 +108,11 @@ export default function AppShell() {
           ))}
         </nav>
 
-        <div className="mt-auto space-y-3">
+        <div className="mt-4 flex min-h-0 flex-1 flex-col">
           <QuoteCard />
+        </div>
+
+        <div className="pt-3">
           <div className="rounded-xl border border-white/60 bg-white/45 px-3 py-3 text-[11px] leading-relaxed text-ink-400 backdrop-blur">
             <div className="flex items-center justify-between gap-2">
               <span className="truncate text-ink-700" title={user?.username}>
