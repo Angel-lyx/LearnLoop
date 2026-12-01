@@ -19,14 +19,17 @@ import {
 import { SCENES, dailySceneIndex, sceneAt } from "../lib/focusScenes";
 import { NOISE_LABELS, NoisePlayer, type NoiseKind } from "../lib/noise";
 import { firstDroppedFile, pastedImageFile } from "../lib/dnd";
+import {
+  clearRoomCode,
+  readSavedRoomCode,
+  saveRoomCode,
+} from "../lib/roomMemory";
 import { usePlayerStore } from "../stores/playerStore";
 import type { FocusSummary, RoomMessage, RoomState } from "../types";
 
 type Mode = "countdown" | "stopwatch";
 
 const MINUTES_KEY = "learnloop.focus.minutes";
-/** 上次待过的自习室，进页面自动回到这里，不用再输邀请码 */
-const ROOM_KEY = "learnloop.focus.room";
 const STATUS_TEXT: Record<RoomState["members"][number]["status"], string> = {
   focus: "专注中",
   break: "休息中",
@@ -39,31 +42,6 @@ function readMinutes(): number {
     return raw ? clampMinutes(Number(raw)) : DEFAULT_MINUTES;
   } catch {
     return DEFAULT_MINUTES;
-  }
-}
-
-function readSavedRoom(): string | null {
-  try {
-    const raw = window.localStorage.getItem(ROOM_KEY);
-    return raw && raw.trim() ? raw.trim().toUpperCase() : null;
-  } catch {
-    return null;
-  }
-}
-
-function saveRoom(code: string): void {
-  try {
-    window.localStorage.setItem(ROOM_KEY, code.trim().toUpperCase());
-  } catch {
-    // 存不进去只影响下次要不要重输码
-  }
-}
-
-function clearSavedRoom(): void {
-  try {
-    window.localStorage.removeItem(ROOM_KEY);
-  } catch {
-    // 忽略
   }
 }
 
@@ -95,6 +73,10 @@ export default function FocusPage() {
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement | null>(null);
+  /** 连续心跳失败次数：偶发抖动不该把人踢出房间 */
+  const hbFailed = useRef(0);
+  /** 防止自动重连并发触发 */
+  const restoring = useRef(false);
 
   const lastTick = useRef(Date.now());
   const recorded = useRef(false);
@@ -157,35 +139,47 @@ export default function FocusPage() {
 
   // 带 ?room= 进入，或者用上次记住的房间，自动加入
   useEffect(() => {
-    const code = joinedCode ?? readSavedRoom();
+    const code = joinedCode ?? readSavedRoomCode();
     if (!code) return;
-    focusApi
-      .joinRoom(code)
-      .then((joined) => {
-        setRoom(joined);
-        saveRoom(joined.code);
-      })
-      .catch(() => {
-        if (joinedCode) {
-          setRoomError("进不去这个自习室，确认邀请码是否还有效");
-        } else {
-          // 记住的房间已经不存在了，清掉记录，别再自动重试
-          clearSavedRoom();
-        }
-      });
+    void restoreRoom(code, Boolean(joinedCode));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [joinedCode]);
+
+  // 被心跳踢下线、或页面从后台切回来时，用记住的房间自动重连
+  useEffect(() => {
+    if (room) return;
+    const saved = readSavedRoomCode();
+    if (!saved) return;
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      tries += 1;
+      if (tries > 3) {
+        window.clearInterval(timer);
+        clearRoomCode();
+        setRoomError("上次的自习室已经不在了，重新输一次邀请码吧");
+        return;
+      }
+      void restoreRoom(saved, false);
+    }, 1500);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [room]);
 
   // 每 15 秒心跳一次，同时拉回房间最新状态
   useEffect(() => {
     if (!room) return;
     const send = async () => {
       try {
-        setRoom(
-          await focusApi.heartbeat(room.code, running ? "focus" : "idle"),
-        );
+        setRoom(await focusApi.heartbeat(room.code, running ? "focus" : "idle"));
+        hbFailed.current = 0;
       } catch {
-        setRoom(null);
-        setRoomError("自习室已关闭或连接断了");
+        // 偶尔一次失败（切网络、隧道抖动）不该直接把人踢出房间
+        hbFailed.current += 1;
+        if (hbFailed.current >= 3) {
+          hbFailed.current = 0;
+          setRoom(null);
+          setRoomError("自习室已关闭或连接断了");
+        }
       }
     };
     void send();
@@ -287,9 +281,27 @@ export default function FocusPage() {
     try {
       const joined = await focusApi.joinRoom(code);
       setRoom(joined);
-      saveRoom(joined.code);
+      saveRoomCode(joined.code);
     } catch {
       setRoomError("邀请码不对，或者自习室已经关闭");
+    }
+  }
+
+  /** 自动回到房间：来自网址参数时失败就提示，来自记忆时失败交给重试逻辑处理 */
+  async function restoreRoom(code: string, fromUrl: boolean) {
+    if (restoring.current) return;
+    restoring.current = true;
+    try {
+      const joined = await focusApi.joinRoom(code);
+      setRoom(joined);
+      saveRoomCode(joined.code);
+      setRoomError(null);
+    } catch {
+      if (fromUrl) {
+        setRoomError("进不去这个自习室，确认邀请码是否还有效");
+      }
+    } finally {
+      restoring.current = false;
     }
   }
 
@@ -366,7 +378,7 @@ export default function FocusPage() {
     } catch {
       // 不是房主就只是退出，不影响别人
     }
-    clearSavedRoom();
+    clearRoomCode();
     setRoom(null);
     setCodeInput("");
   }
