@@ -7,6 +7,7 @@
 
 - 项目简介：[docs/项目简介.md](docs/项目简介.md)（按新闻三要素写的一页纸说明，Word 版：`docs/LearnLoop-项目简介.docx`）
 - 产品设计：[docs/product-design.md](docs/product-design.md)（Word 版：`docs/LearnLoop-产品设计文档.docx`）
+- 趣味功能设计：[docs/趣味功能设计.md](docs/趣味功能设计.md)（年报、闯关、自习室、星系、学习搭子与小游戏池，待开发）
 - 多人协作怎么改代码：[CONTRIBUTING.md](CONTRIBUTING.md)
 - 技术栈：React 19 + TypeScript + Vite / FastAPI + SQLModel + SQLite / DeepSeek API
 - 部署形态：FastAPI 同时托管前端构建产物，一个端口 + 一块持久磁盘即可常驻运行
