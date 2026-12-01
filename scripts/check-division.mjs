@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// 校验《LearnLoop-四人分工方案》结构完整、四个项目与四人分工齐全、贡献度合计正确。
+// 校验《LearnLoop-四人分工方案》结构完整、四个工作部分齐全、贡献度合计正确。
+// 分工方式是按工作内容分，不按功能模块分。
 // 用法：node scripts/check-division.mjs
 import { readFileSync, existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -8,9 +9,9 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const docPath = "docs/课程设计/LearnLoop-四人分工方案.md";
 
-const REQUIRED_SECTIONS = ["项目分工", "四人任务分工", "每人具体做什么", "协作与互备", "贡献度说明"];
+const REQUIRED_SECTIONS = ["分工表", "每个部分具体做什么", "协作方式", "贡献度说明"];
 const MEMBERS = ["队长", "队友一", "队友二", "队友三"];
-const PROJECTS = ["项目一", "项目二", "项目三", "项目四"];
+const PARTS = ["资料整理与课题前景调查", "代码实现", "测试与数据分析", "文档与答辩"];
 const errors = [];
 
 if (!existsSync(resolve(root, docPath))) {
@@ -25,8 +26,8 @@ for (const section of REQUIRED_SECTIONS) {
   if (!text.includes(section)) errors.push(`缺少章节：${section}`);
 }
 
-for (const project of PROJECTS) {
-  if (!text.includes(project)) errors.push(`缺少项目：${project}`);
+for (const part of PARTS) {
+  if (!text.includes(part)) errors.push(`缺少工作部分：${part}`);
 }
 
 // 四个角色都要有独立小节，且至少写 3 条具体工作
@@ -41,12 +42,12 @@ for (const member of MEMBERS) {
   if (bullets < 3) errors.push(`${member} 的具体工作少于 3 条（实际 ${bullets} 条）`);
 }
 
-// 任务分工表：四人各占一行，最后一列是百分比，合计 100%
+// 分工表：四人各占一行，最后一列是百分比，合计 100%
 const percents = [];
 for (const member of MEMBERS) {
   const row = lines.find((line) => line.trim().startsWith(`| ${member} |`));
   if (!row) {
-    errors.push(`任务分工表缺少 ${member} 一行`);
+    errors.push(`分工表缺少 ${member} 一行`);
     continue;
   }
   const cells = row.trim().split("|").map((cell) => cell.trim()).filter(Boolean);
@@ -93,5 +94,5 @@ if (errors.length) {
 
 console.log(
   `PASS ${docPath}：章节 ${REQUIRED_SECTIONS.length}/${REQUIRED_SECTIONS.length}，` +
-    `项目 4/4，角色 4/4，贡献度 ${percents.join("+")}=${percents.reduce((a, b) => a + b, 0)}%，中文字符 ${chinese}`,
+    `工作部分 4/4，角色 4/4，贡献度 ${percents.join("+")}=${percents.reduce((a, b) => a + b, 0)}%，中文字符 ${chinese}`,
 );
