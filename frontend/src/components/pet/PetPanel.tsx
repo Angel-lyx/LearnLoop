@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 
-import { petApi } from "../../lib/api";
+import { petApi, tasksApi } from "../../lib/api";
 import { formatPoints, tierLabel } from "../../lib/pet";
 import { TIER_LINES, nextLine } from "../../lib/petLines";
-import type { PetData, PetPointEntry } from "../../types";
+import type { PetData, PetPointEntry, Task } from "../../types";
 import PetSprite from "./PetSprite";
 
 const RULE_LABEL: Record<string, string> = {
@@ -38,9 +39,40 @@ export default function PetPanel({
   onClose,
 }: Props) {
   const [ledger, setLedger] = useState<PetPointEntry[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
   const [line] = useState(() =>
     nextLine(`panel-${data.tier}`, TIER_LINES[data.tier] ?? []),
   );
+
+  useEffect(() => {
+    let alive = true;
+    tasksApi
+      .today()
+      .then((rows) => {
+        if (alive) setTasks(rows);
+      })
+      .catch(() => {
+        if (alive) setTasks([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  async function toggleTask(task: Task) {
+    const next = !task.done;
+    setTasks((previous) =>
+      previous.map((row) => (row.id === task.id ? { ...row, done: next } : row)),
+    );
+    try {
+      await tasksApi.update(task.id, { done: next });
+      // 完成后精灵要立刻涨分
+      window.dispatchEvent(new Event("learnloop:pet-refresh"));
+    } catch {
+      const rows = await tasksApi.today().catch(() => []);
+      setTasks(rows);
+    }
+  }
 
   useEffect(() => {
     let alive = true;
@@ -140,6 +172,44 @@ export default function PetPanel({
       </button>
 
       {error && <p className="mt-1 text-[11px] text-red-500">{error}</p>}
+
+      <div className="mt-3 border-t border-paper-200 pt-2">
+        <div className="flex items-center justify-between text-[11px] text-ink-400">
+          <span>
+            今日任务 {tasks.filter((task) => task.done).length}/{tasks.length}
+          </span>
+          <Link to="/review" className="text-brand-600 hover:text-brand-700">
+            全部 →
+          </Link>
+        </div>
+
+        {tasks.length === 0 ? (
+          <p className="mt-1.5 text-[11px] text-ink-400">
+            今天还没有任务，去复习计划里生成一份
+          </p>
+        ) : (
+          <ul className="mt-1.5 max-h-32 space-y-1 overflow-auto">
+            {tasks.slice(0, 5).map((task) => (
+              <li key={task.id} className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={task.done}
+                  onChange={() => void toggleTask(task)}
+                  aria-label={task.title}
+                  className="h-3.5 w-3.5 rounded border-paper-300 accent-[var(--color-brand-500)]"
+                />
+                <span
+                  className={`min-w-0 flex-1 truncate text-[11px] ${
+                    task.done ? "text-ink-400 line-through" : "text-ink-700"
+                  }`}
+                >
+                  {task.title}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       {ledger.length > 0 && (
         <ul className="mt-2 max-h-32 space-y-1 overflow-auto border-t border-paper-200 pt-2">

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { examsApi } from "../lib/api";
+import PetHero from "../components/pet/PetHero";
 import { useSubjectStore } from "../stores/subjectStore";
 import { useTaskStore } from "../stores/taskStore";
 import type { Exam } from "../types";
@@ -45,7 +46,7 @@ function StatCard({
 
 export default function DashboardPage() {
   const subjects = useSubjectStore((state) => state.items);
-  const { items: tasks, load: loadTasks, toggle } = useTaskStore();
+  const { items: tasks, load: loadTasks } = useTaskStore();
   const [exams, setExams] = useState<Exam[]>([]);
 
   useEffect(() => {
@@ -89,6 +90,8 @@ export default function DashboardPage() {
         </div>
       </header>
 
+      <PetHero />
+
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard
           icon="✅"
@@ -111,58 +114,6 @@ export default function DashboardPage() {
           hint="必修成绩与综测合成"
           tone="teal"
         />
-      </section>
-
-      <section className="card p-5">
-        <div className="flex items-center justify-between">
-          <h2 className="section-title">今日任务</h2>
-          <Link
-            to="/review"
-            className="text-xs font-medium text-brand-600 hover:text-brand-700"
-          >
-            全部任务 →
-          </Link>
-        </div>
-
-        {todayTasks.length === 0 ? (
-          <div className="mt-4 rounded-xl border border-dashed border-paper-200 bg-paper-50 px-4 py-8 text-center">
-            <p className="text-sm text-ink-600">今天还没有任务</p>
-            <Link
-              to="/review"
-              className="mt-2 inline-flex text-xs font-medium text-brand-600 hover:underline"
-            >
-              去添加一条
-            </Link>
-          </div>
-        ) : (
-          <ul className="mt-3 space-y-1.5">
-            {todayTasks.slice(0, 6).map((task) => (
-              <li
-                key={task.id}
-                className="group flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-paper-50"
-              >
-                <input
-                  type="checkbox"
-                  checked={task.done}
-                  onChange={() => void toggle(task.id, !task.done)}
-                  className="h-4 w-4 rounded border-paper-300 accent-[var(--color-brand-500)]"
-                />
-                <span
-                  className={`flex-1 text-sm ${
-                    task.done ? "text-ink-400 line-through" : "text-ink-800"
-                  }`}
-                >
-                  {task.title}
-                </span>
-                {task.due_date < today && !task.done && (
-                  <span className="chip !border-amber-200 !bg-amber-50 !text-amber-700">
-                    逾期
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
       </section>
 
       <section className="card p-5">

@@ -57,6 +57,13 @@ export default function PetDock() {
     bubbleTimer.current = window.setTimeout(() => setBubble(null), BUBBLE_MS);
   }, []);
 
+  // 主页的精灵主视觉通过事件请求展开面板
+  useEffect(() => {
+    const openPanel = () => setOpen(true);
+    window.addEventListener("learnloop:pet-open", openPanel);
+    return () => window.removeEventListener("learnloop:pet-open", openPanel);
+  }, []);
+
   // 拉数据：首次进入、每分钟一次、以及任务勾选后的广播
   useEffect(() => {
     if (!petVisible) return;
