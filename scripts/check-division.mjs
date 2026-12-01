@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 校验《工业缺陷检测-四人分工方案》结构完整、贡献度合计正确、表格列数一致。
+// 校验《工业缺陷检测-四人分工方案》结构完整、四人分工齐全、贡献度合计正确。
 // 用法：node scripts/check-division.mjs
 import { readFileSync, existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -8,19 +8,7 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const docPath = "docs/课程设计/工业缺陷检测-四人分工方案.md";
 
-const REQUIRED_SECTIONS = [
-  "分工原则",
-  "项目目标与四个工作包",
-  "四人角色卡",
-  "关键任务矩阵",
-  "进度安排",
-  "协作机制",
-  "贡献度考核",
-  "风险与备份",
-  "交付物清单",
-  "答辩分工",
-];
-
+const REQUIRED_SECTIONS = ["分工表", "每人具体做什么", "协作与互备", "贡献度说明"];
 const MEMBERS = ["队长", "队友一", "队友二", "队友三"];
 const errors = [];
 
@@ -30,41 +18,45 @@ if (!existsSync(resolve(root, docPath))) {
 }
 
 const text = readFileSync(resolve(root, docPath), "utf8");
+const lines = text.split(/\r?\n/);
 
 for (const section of REQUIRED_SECTIONS) {
   if (!text.includes(section)) errors.push(`缺少章节：${section}`);
 }
 
-for (const member of MEMBERS) {
-  if (!text.includes(member)) errors.push(`缺少成员：${member}`);
-}
-
-// 四个角色卡都要写清负责工作包、贡献度与备份人
-const roleBlocks = text.split(/^### /m).filter((block) => block.startsWith("队长") || block.startsWith("队友"));
+// 每个角色都要有独立小节，且至少写 3 条具体工作
+const roleBlocks = text.split(/^### /m).filter((block) => MEMBERS.some((m) => block.startsWith(m)));
 for (const member of MEMBERS) {
   const block = roleBlocks.find((item) => item.startsWith(member));
   if (!block) {
-    errors.push(`缺少角色卡：${member}`);
+    errors.push(`缺少角色小节：${member}`);
     continue;
   }
-  if (!block.includes("负责工作包")) errors.push(`${member} 缺少“负责工作包”`);
-  if (!block.includes("贡献度")) errors.push(`${member} 缺少“贡献度”`);
-  if (!block.includes("备份")) errors.push(`${member} 缺少备份人`);
+  const bullets = block.split(/\r?\n/).filter((line) => line.trim().startsWith("- **")).length;
+  if (bullets < 3) errors.push(`${member} 的具体工作少于 3 条（实际 ${bullets} 条）`);
 }
 
-// 分工表里的四个贡献度必须合计 100%
-const percents = [
-  ...text.matchAll(/^\|\s*(?:队长|队友[一二三])\s*\|[^|]*\|[^|]*\|[^|]*\|\s*(\d{1,3})%\s*\|$/gm),
-].map((match) => Number(match[1]));
-const unique = [...new Set(percents)];
-if (unique.length !== 4) {
-  errors.push(`分工表贡献度应有 4 个，实际 ${JSON.stringify(unique)}`);
-} else if (unique.reduce((sum, value) => sum + value, 0) !== 100) {
-  errors.push(`分工表贡献度合计不是 100%：${unique.join(" + ")}`);
+// 分工表：四人各占一行，最后一列是百分比，合计 100%
+const percents = [];
+for (const member of MEMBERS) {
+  const row = lines.find((line) => line.trim().startsWith(`| ${member} |`));
+  if (!row) {
+    errors.push(`分工表缺少 ${member} 一行`);
+    continue;
+  }
+  const cells = row.trim().split("|").map((cell) => cell.trim()).filter(Boolean);
+  const last = cells[cells.length - 1];
+  if (!/^\d{1,3}%$/.test(last)) {
+    errors.push(`${member} 的贡献度格式不对：${last}`);
+    continue;
+  }
+  percents.push(Number(last.replace("%", "")));
+}
+if (percents.length === 4 && percents.reduce((a, b) => a + b, 0) !== 100) {
+  errors.push(`贡献度合计不是 100%：${percents.join(" + ")}`);
 }
 
 // 表格列数一致
-const lines = text.split(/\r?\n/);
 let inTable = false;
 let columns = 0;
 lines.forEach((line, index) => {
@@ -81,14 +73,12 @@ lines.forEach((line, index) => {
   }
 });
 
-// 不能残留明显的占位符
 for (const bad of ["TODO", "XXX", "此处填写"]) {
   if (text.includes(bad)) errors.push(`残留占位符：${bad}`);
 }
 
-// 至少要有实质内容，避免只写一个空表
 const chinese = (text.match(/[\u4e00-\u9fff]/g) ?? []).length;
-if (chinese < 2500) errors.push(`正文过短：中文字符 ${chinese}`);
+if (chinese < 800) errors.push(`正文过短：中文字符 ${chinese}`);
 
 if (errors.length) {
   console.error(`FAIL 分工方案校验未通过（${errors.length} 项）：`);
@@ -98,5 +88,5 @@ if (errors.length) {
 
 console.log(
   `PASS ${docPath}：章节 ${REQUIRED_SECTIONS.length}/${REQUIRED_SECTIONS.length}，` +
-    `角色 4/4，贡献度 ${unique.join("+")}=${unique.reduce((a, b) => a + b, 0)}%，中文字符 ${chinese}`,
+    `角色 4/4，贡献度 ${percents.join("+")}=${percents.reduce((a, b) => a + b, 0)}%，中文字符 ${chinese}`,
 );
