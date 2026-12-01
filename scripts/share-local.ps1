@@ -105,6 +105,26 @@ for ($attempt = 1; $attempt -le 6 -and -not $url; $attempt++) {
             if ($m) { $url = $m.Matches[0].Value }
         }
     }
+    if ($url) {
+        # 地址出来了还要真的能打开，否则下一轮重试
+        $reachable = $false
+        $probe = (Get-Date).AddSeconds(25)
+        while ((Get-Date) -lt $probe -and -not $reachable) {
+            try {
+                $r = Invoke-WebRequest -Uri $url -TimeoutSec 8 -UseBasicParsing
+                $reachable = ($r.StatusCode -eq 200)
+            } catch {
+                $reachable = $false
+            }
+            if (-not $reachable) { Start-Sleep -Seconds 3 }
+        }
+        if (-not $reachable) {
+            Write-Host "==> 隧道地址打不开，重试" -ForegroundColor DarkYellow
+            Stop-Process -Id $tunnel.Id -Force -ErrorAction SilentlyContinue
+            $url = $null
+            Start-Sleep -Seconds 6
+        }
+    }
     if (-not $url) {
         Stop-Process -Id $tunnel.Id -Force -ErrorAction SilentlyContinue
         Start-Sleep -Seconds 6
