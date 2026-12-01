@@ -27,6 +27,7 @@ interface Props {
   busy: boolean;
   error: string | null;
   onCheckin: () => void;
+  onRefresh?: () => void;
   onClose: () => void;
 }
 
@@ -36,10 +37,17 @@ export default function PetPanel({
   busy,
   error,
   onCheckin,
+  onRefresh,
   onClose,
 }: Props) {
   const [ledger, setLedger] = useState<PetPointEntry[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [look, setLook] = useState({
+    outfit: data.outfit,
+    backdrop: data.backdrop,
+  });
+  const [lookBusy, setLookBusy] = useState(false);
+  const [lookError, setLookError] = useState<string | null>(null);
   const [line] = useState(() =>
     nextLine(`panel-${data.tier}`, TIER_LINES[data.tier] ?? []),
   );
@@ -72,6 +80,22 @@ export default function PetPanel({
       const rows = await tasksApi.today().catch(() => []);
       setTasks(rows);
     }
+  }
+
+  function wear(kind: "outfit" | "backdrop", id: string | null) {
+    if (lookBusy) return;
+    setLookBusy(true);
+    setLookError(null);
+    petApi
+      .look({ [kind]: id })
+      .then((next) => {
+        setLook({ outfit: next.outfit, backdrop: next.backdrop });
+        onRefresh?.();
+      })
+      .catch(() => {
+        setLookError(id === null ? "脱不下来，稍后再试" : "还穿不了这件，再攒攒积分");
+      })
+      .finally(() => setLookBusy(false));
   }
 
   useEffect(() => {
@@ -130,6 +154,8 @@ export default function PetPanel({
           tired={tired}
           lights={data.wing_lights}
           size={64}
+          outfit={look.outfit}
+          backdrop={look.backdrop}
         />
         <div className="min-w-0">
           <div className="text-[22px] font-bold leading-tight text-ink-950">
@@ -161,6 +187,61 @@ export default function PetPanel({
           今日 +{formatPoints(data.today_points)} / {data.daily_cap}
         </span>
         {data.checked_in_today && <span>今日已打卡</span>}
+      </div>
+
+      <div className="mt-3 border-t border-dashed border-paper-200 pt-2">
+        <div className="flex items-center justify-between text-[11px] text-ink-400">
+          <span>换装</span>
+          {look.outfit || look.backdrop ? (
+            <button
+              onClick={() => {
+                wear("outfit", null);
+                wear("backdrop", null);
+              }}
+              disabled={lookBusy}
+              className="text-[11px] text-ink-400 hover:text-ink-600 disabled:opacity-50"
+            >
+              全部脱下
+            </button>
+          ) : null}
+        </div>
+
+        {(
+          [
+            ["outfit", "衣服", data.outfits],
+            ["backdrop", "背景", data.backdrops],
+          ] as const
+        ).map(([kind, label, items]) => (
+          <div key={kind} className="mt-1.5">
+            <div className="text-[10px] text-ink-400">{label}</div>
+            <div className="mt-1 flex flex-wrap gap-1">
+              {items.map((item) => {
+                const worn = kind === "outfit" ? look.outfit : look.backdrop;
+                const isWorn = worn === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    disabled={!item.unlocked || lookBusy}
+                    title={
+                      item.unlocked ? item.name : `还差 ${item.unlock - data.points} 分解锁`
+                    }
+                    onClick={() => wear(kind, isWorn ? null : item.id)}
+                    className={`rounded-full border px-2 py-0.5 text-[11px] transition ${
+                      isWorn
+                        ? "border-brand-500 bg-brand-50 text-brand-600"
+                        : item.unlocked
+                          ? "border-paper-200 text-ink-600 hover:border-brand-300"
+                          : "border-dashed border-paper-200 text-ink-300"
+                    }`}
+                  >
+                    {item.unlocked ? item.name : `🔒 ${item.name}`}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+        {lookError && <p className="mt-1 text-[11px] text-red-500">{lookError}</p>}
       </div>
 
       <button

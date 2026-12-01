@@ -73,6 +73,7 @@ def migrate(target: Engine) -> None:
         _migrate_legacy_setting(conn)
         _add_scope_columns(conn)
         _add_room_message_columns(conn)
+        _add_pet_look_columns(conn)
         _migrate_subject_unique(conn)
         _create_indexes(conn)
 
@@ -238,6 +239,16 @@ def _add_room_message_columns(conn: Connection) -> None:
             conn.exec_driver_sql(
                 f'ALTER TABLE "roommessage" ADD COLUMN "{column}" {ddl}'
             )
+
+
+def _add_pet_look_columns(conn: Connection) -> None:
+    """精灵换装：老库的 userpet 还没有 outfit / backdrop 两列。"""
+    columns = _columns(conn, "userpet")
+    if not columns:
+        return
+    for column in ("outfit", "backdrop"):
+        if column not in columns:
+            conn.exec_driver_sql(f'ALTER TABLE "userpet" ADD COLUMN "{column}" VARCHAR(16)')
 
 
 def _ensure_index(

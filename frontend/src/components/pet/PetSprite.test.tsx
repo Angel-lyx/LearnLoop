@@ -33,3 +33,30 @@ describe("精灵形态", () => {
     expect(getByRole("img").getAttribute("aria-label")).toContain("打哈欠");
   });
 });
+
+describe("精灵换装", () => {
+  it("没穿衣服时不会画出衣服图层", () => {
+    const { container } = render(<PetSprite tier={3} progress={0.5} />);
+    expect(container.querySelector('path[fill="#D96A5A"]')).toBeNull();
+    expect(container.querySelector('rect[fill="url(#bg-night)"]')).toBeNull();
+  });
+
+  it("穿围巾后出现围巾图层", () => {
+    const { container } = render(
+      <PetSprite tier={3} progress={0.5} outfit="scarf" />,
+    );
+    expect(container.querySelector('path[stroke="#D96A5A"]')).toBeTruthy();
+  });
+
+  it("选背景后画出对应背景", () => {
+    const { container } = render(
+      <PetSprite tier={3} progress={0.5} backdrop="night" />,
+    );
+    expect(container.querySelector('rect[fill="url(#bg-night)"]')).toBeTruthy();
+  });
+
+  it("未选背景时不画任何背景方块", () => {
+    const { container } = render(<PetSprite tier={3} progress={0.5} />);
+    expect(container.querySelector('rect[fill^="url(#bg-"]')).toBeNull();
+  });
+});

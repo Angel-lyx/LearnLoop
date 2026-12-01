@@ -300,6 +300,9 @@ class UserPet(SQLModel, table=True):
     tier: int = Field(default=1, ge=1, le=5)
     streak_days: int = Field(default=0, ge=0)
     last_checkin_on: date | None = Field(default=None)
+    # 当前穿着：解锁由积分实时判定，这里只记用户选了哪件
+    outfit: str | None = Field(default=None, max_length=16)
+    backdrop: str | None = Field(default=None, max_length=16)
     updated_at: datetime = Field(default_factory=utcnow)
 
 

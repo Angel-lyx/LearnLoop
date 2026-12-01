@@ -257,6 +257,8 @@ export const backupApi = {
 export const petApi = {
   read: () => api.get<PetData>("/pet"),
   checkin: () => api.post<PetData>("/pet/checkin", {}),
+  look: (payload: { outfit?: string | null; backdrop?: string | null }) =>
+    api.put<PetData>("/pet/look", payload),
   ledger: (limit = 20) =>
     api.get<PetPointEntry[]>(`/pet/ledger?limit=${limit}`),
 };

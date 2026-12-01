@@ -5,9 +5,10 @@ from sqlmodel import Session, select
 
 from ..auth import get_current_user
 from ..db import get_session
-from ..models import PointEntry, User
-from ..schemas_pet import PetCheckin, PetRead, PointEntryRead
+from ..models import PointEntry, User, utcnow
+from ..schemas_pet import PetCheckin, PetLookUpdate, PetRead, PointEntryRead
 from ..services import pet as pet_service
+from ..services import pet_looks
 
 router = APIRouter(prefix="/api/pet", tags=["pet"])
 
@@ -32,6 +33,7 @@ def _payload(session: Session, user: User) -> dict:
     pet = pet_service.get_or_create_pet(session, user.id)
     today = date.today()
     stardust = pet_service.stardust_for(pet.points)
+    looks = pet_looks.catalog(pet.points)
     return {
         "points": pet.points,
         "tier": pet.tier,
@@ -46,6 +48,10 @@ def _payload(session: Session, user: User) -> dict:
         "streak_days": pet.streak_days,
         "stardust": stardust,
         "wing_lights": pet_service.wing_lights(stardust),
+        "outfit": pet.outfit,
+        "backdrop": pet.backdrop,
+        "outfits": looks["outfit"],
+        "backdrops": looks["backdrop"],
     }
 
 
@@ -79,6 +85,40 @@ def do_checkin(
     if not ok:
         raise HTTPException(status.HTTP_409_CONFLICT, message)
 
+    result = _payload(session, user)
+    session.commit()
+    return result
+
+
+@router.put("/look", response_model=PetRead)
+def update_look(
+    payload: PetLookUpdate,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """换装。只写 UserPet 的两个字段；解锁状态每次按积分现算。"""
+    pet = pet_service.get_or_create_pet(session, user.id)
+
+    if payload.outfit is not None:
+        if not pet_looks.is_known("outfit", payload.outfit):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "没有这件衣服")
+        if not pet_looks.is_unlocked(pet.points, "outfit", payload.outfit):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "积分还不够，再攒攒")
+        pet.outfit = payload.outfit
+    if "outfit" in payload.model_fields_set and payload.outfit is None:
+        pet.outfit = None
+
+    if payload.backdrop is not None:
+        if not pet_looks.is_known("backdrop", payload.backdrop):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "没有这个背景")
+        if not pet_looks.is_unlocked(pet.points, "backdrop", payload.backdrop):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "积分还不够，再攒攒")
+        pet.backdrop = payload.backdrop
+    if "backdrop" in payload.model_fields_set and payload.backdrop is None:
+        pet.backdrop = None
+
+    pet.updated_at = utcnow()
+    session.add(pet)
     result = _payload(session, user)
     session.commit()
     return result

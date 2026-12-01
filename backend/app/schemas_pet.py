@@ -9,6 +9,20 @@ class PetCheckin(BaseModel):
     day: date | None = None
 
 
+class PetLookItem(BaseModel):
+    id: str
+    name: str
+    unlock: int
+    unlocked: bool
+
+
+class PetLookUpdate(BaseModel):
+    """换装：字段传 null 表示脱掉；不传则保持不变。"""
+
+    outfit: str | None = None
+    backdrop: str | None = None
+
+
 class PetRead(BaseModel):
     points: int
     tier: int
@@ -22,6 +36,10 @@ class PetRead(BaseModel):
     streak_days: int
     stardust: int
     wing_lights: int
+    outfit: str | None = None
+    backdrop: str | None = None
+    outfits: list[PetLookItem] = []
+    backdrops: list[PetLookItem] = []
 
 
 class PointEntryRead(BaseModel):

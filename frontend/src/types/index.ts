@@ -198,6 +198,13 @@ export interface ResearchOverview {
   };
 }
 
+export interface PetLookItem {
+  id: string;
+  name: string;
+  unlock: number;
+  unlocked: boolean;
+}
+
 export interface PetData {
   points: number;
   tier: number;
@@ -211,6 +218,10 @@ export interface PetData {
   streak_days: number;
   stardust: number;
   wing_lights: number;
+  outfit: string | null;
+  backdrop: string | null;
+  outfits: PetLookItem[];
+  backdrops: PetLookItem[];
 }
 
 export interface PetPointEntry {

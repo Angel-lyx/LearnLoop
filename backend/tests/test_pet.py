@@ -240,3 +240,44 @@ def test_wing_lights_every_thousand_capped_at_six():
     assert wing_lights(5999) == 5
     assert wing_lights(6000) == 6
     assert wing_lights(99_999) == 6
+
+def test_look_catalog_marks_unlocked_by_points(client):
+    pet = _pet(client)
+    assert [item["id"] for item in pet["outfits"]] == ["scarf", "cape", "hoodie"]
+    assert all(item["unlocked"] is False for item in pet["outfits"])
+    assert all(item["unlocked"] is False for item in pet["backdrops"])
+    assert pet["outfit"] is None
+    assert pet["backdrop"] is None
+
+
+def test_cannot_wear_locked_look(client):
+    response = client.put("/api/pet/look", json={"outfit": "scarf"})
+    assert response.status_code == 403
+
+
+def test_unknown_look_is_404(client):
+    response = client.put("/api/pet/look", json={"outfit": "tuxedo"})
+    assert response.status_code == 404
+
+
+def test_wear_and_remove_look_after_unlock(client):
+    # 攒够 60 分（每完成一个任务 20 分）
+    for index in range(3):
+        _complete_task(client, f"任务{index}")
+    pet = _pet(client)
+    assert pet["points"] >= 60
+    assert next(item for item in pet["outfits"] if item["id"] == "scarf")["unlocked"] is True
+
+    worn = client.put("/api/pet/look", json={"outfit": "scarf"})
+    assert worn.status_code == 200, worn.text
+    assert worn.json()["outfit"] == "scarf"
+    assert _pet(client)["outfit"] == "scarf"
+
+    # 只传 backdrop 不改 outfit
+    other = client.put("/api/pet/look", json={"backdrop": None})
+    assert other.status_code == 200
+    assert other.json()["outfit"] == "scarf"
+
+    removed = client.put("/api/pet/look", json={"outfit": None})
+    assert removed.status_code == 200
+    assert removed.json()["outfit"] is None

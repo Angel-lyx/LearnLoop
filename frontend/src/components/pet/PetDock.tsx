@@ -34,6 +34,8 @@ export default function PetDock() {
   const error = usePetStore((state) => state.error);
   const load = usePetStore((state) => state.load);
   const checkin = usePetStore((state) => state.checkin);
+  /** 换装、任务勾选后重新拉一次精灵数据 */
+  const refreshPet = () => void load();
 
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -190,6 +192,7 @@ export default function PetDock() {
               busy={busy}
               error={error}
               onCheckin={() => void handleCheckin()}
+              onRefresh={refreshPet}
               onClose={() => setOpen(false)}
             />
           )}
@@ -214,6 +217,8 @@ export default function PetDock() {
               tired={tired}
               lights={lights}
               size={44}
+              outfit={data?.outfit ?? null}
+              backdrop={data?.backdrop ?? null}
             />
           </button>
 

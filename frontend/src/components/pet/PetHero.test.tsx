@@ -25,6 +25,10 @@ const sample: PetData = {
   streak_days: 3,
   stardust: 0,
   wing_lights: 0,
+  outfit: null,
+  backdrop: null,
+  outfits: [],
+  backdrops: [],
 };
 
 beforeEach(() => {
