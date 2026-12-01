@@ -19,6 +19,14 @@ $logFile = Join-Path $env:TEMP "learnloop-keepalive.log"
 $tunnelLog = Join-Path $env:TEMP "learnloop-tunnel.log"
 $pidFile = Join-Path $env:TEMP "learnloop-tunnel.pid"
 
+# 防重入：两次检查间隔太近就直接退出，避免同时拉起两个隧道互相踩
+$lockFile = Join-Path $env:TEMP "learnloop-keepalive.lock"
+if (Test-Path $lockFile) {
+    $age = (Get-Date) - (Get-Item $lockFile).LastWriteTime
+    if ($age.TotalSeconds -lt 90) { return }
+}
+Set-Content -Path $lockFile -Value (Get-Date -Format "o") -Encoding UTF8
+
 function Write-Log {
     param([string]$Message)
     $line = "[{0}] {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $Message
@@ -46,6 +54,9 @@ function Start-Tunnel {
     Remove-Item $tunnelLog, "$tunnelLog.out" -ErrorAction SilentlyContinue
 
     for ($attempt = 1; $attempt -le 5; $attempt++) {
+        # 先清掉所有残留的 cloudflared，避免多开互相抢同一个出口被 429
+        Get-Process -Name cloudflared -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Seconds 2
         $cfArgs = @("tunnel", "--url", "http://127.0.0.1:$port", "--no-autoupdate")
         $proc = Start-Process -FilePath $cloudflared -ArgumentList $cfArgs `
             -RedirectStandardOutput "$tunnelLog.out" -RedirectStandardError $tunnelLog `
@@ -63,9 +74,24 @@ function Start-Tunnel {
         }
 
         if ($url) {
-            Set-Content -Path $urlFile -Value $url -Encoding UTF8
-            Write-Log "隧道已重建，新链接：$url"
-            return $url
+            # 光有地址不算数，要真的能打开才写进桌面
+            $reachable = $false
+            $probe = (Get-Date).AddSeconds(25)
+            while ((Get-Date) -lt $probe -and -not $reachable) {
+                try {
+                    $r = Invoke-WebRequest -Uri $url -TimeoutSec 8 -UseBasicParsing
+                    $reachable = ($r.StatusCode -eq 200)
+                } catch {
+                    $reachable = $false
+                }
+                if (-not $reachable) { Start-Sleep -Seconds 3 }
+            }
+            if ($reachable) {
+                Set-Content -Path $urlFile -Value $url -Encoding UTF8
+                Write-Log "隧道已重建并通过验证，新链接：$url"
+                return $url
+            }
+            Write-Log "隧道拿到地址但打不开：$url，重试"
         }
 
         Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
