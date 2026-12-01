@@ -281,3 +281,14 @@ export interface WrappedStats {
   weak_subject: { name: string; unmastered: number } | null;
   empty: boolean;
 }
+
+export interface ArcadePair {
+  key: string;
+  term: string;
+  hint: string;
+}
+
+export interface ArcadeRound {
+  cards: { key: string; text: string }[];
+  answer_key: string;
+}

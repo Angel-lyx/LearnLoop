@@ -126,6 +126,7 @@ Caddy 会自动申请 Let's Encrypt 证书，80/443 直接可用。
 - **学期年报**：把资料、批注、错题、任务汇总成一组数字，附最长连续、深夜占比与最强 / 最该补的学科；空账号只显示引导卡
 - **学科星系**：学科是恒星、资料是行星、错题是小行星带；点星球进学科、点资料直接开文件；节点过多时自动只画学科层
 - **学习搭子**：右下角悬浮对话，三种人设（学姐 / 学长 / 机器人），会读你的未完成任务、未掌握错题与考试倒计时；没配 Key 时给引导，3 秒内不重复请求
+- **游乐场**：知识配对（知识点 ↔ 错题题干翻牌）与找出异类（四张卡点出跨学科那张），牌面全部来自你自己的错题
 
 ### 保研
 
@@ -146,9 +147,9 @@ Caddy 会自动申请 Let's Encrypt 证书，80/443 直接可用。
 
 ```
 backend/            FastAPI 服务
-  app/routers/      认证、学科、资料、错题、考试、任务、导图、保研、搜索、备份、每日一句、精灵、专注、闯关、年报、星系、搭子
+  app/routers/      认证、学科、资料、错题、考试、任务、导图、保研、搜索、备份、每日一句、精灵、专注、闯关、年报、星系、搭子、游乐场
   app/services/     LLM 客户端、计划排期、成绩计算、精灵积分
-  tests/            pytest（209 项）
+  tests/            pytest（213 项）
   data/             运行时 SQLite 与上传文件（不提交）
 frontend/           React 应用
   src/pages/        页面（含登录页、专注自习室、错题闯关）
@@ -163,8 +164,8 @@ scripts/            文档校验与转换脚本
 ## 测试
 
 ```bash
-cd backend  && .venv/Scripts/python.exe -m pytest     # 209 passed
-cd frontend && pnpm test                              # 104 passed
+cd backend  && .venv/Scripts/python.exe -m pytest     # 213 passed
+cd frontend && pnpm test                              # 107 passed
 cd frontend && pnpm build                             # 类型检查 + 打包
 node scripts/check-docs.mjs                           # 文档结构校验（设计文档 + 项目简介）
 ```

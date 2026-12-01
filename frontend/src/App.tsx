@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 
 import AppShell from "./components/layout/AppShell";
 import { setUnauthorizedHandler } from "./lib/api";
+import ArcadePage from "./pages/ArcadePage";
 import ArenaPage from "./pages/ArenaPage";
 import DashboardPage from "./pages/DashboardPage";
 import FocusPage from "./pages/FocusPage";
@@ -59,6 +60,7 @@ function Workspace() {
         <Route path="arena" element={<ArenaPage />} />
         <Route path="wrapped" element={<WrappedPage />} />
         <Route path="galaxy" element={<GalaxyPage />} />
+        <Route path="arcade" element={<ArcadePage />} />
         <Route path="search" element={<SearchPage />} />
         <Route path="research" element={<ResearchPage />} />
         <Route path="settings" element={<SettingsPage />} />

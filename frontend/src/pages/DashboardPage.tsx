@@ -80,6 +80,9 @@ export default function DashboardPage() {
           <Link to="/wrapped" className="btn btn-soft hidden sm:inline-flex">
             学期年报
           </Link>
+          <Link to="/arcade" className="btn btn-soft hidden sm:inline-flex">
+            游乐场
+          </Link>
           <Link to="/review" className="btn btn-soft hidden sm:inline-flex">
             查看今日任务
           </Link>

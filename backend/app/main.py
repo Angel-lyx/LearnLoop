@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse
 from .config import settings
 from .db import init_db
 from .routers import (
+    arcade,
     arena,
     auth,
     backup,
@@ -75,6 +76,7 @@ def create_app(init_database: bool = True) -> FastAPI:
     app.include_router(materials.router)
     app.include_router(settings_router.router)
     app.include_router(ai.router)
+    app.include_router(arcade.router)
     app.include_router(buddy.router)
     app.include_router(arena.router)
     app.include_router(quote.router)

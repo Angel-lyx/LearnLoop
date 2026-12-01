@@ -4,6 +4,8 @@ import type {
   AISettings,
   Analysis,
   AnnotationPage,
+  ArcadePair,
+  ArcadeRound,
   ArenaQuestion,
   ArenaRunResult,
   AuthState,
@@ -295,6 +297,12 @@ export const statsApi = {
 export const buddyApi = {
   talk: (message: string, persona: BuddyPersona, history: BuddyMessage[]) =>
     api.post<BuddyReply>("/ai/buddy", { message, persona, history }),
+};
+
+export const arcadeApi = {
+  pairs: (count = 8) =>
+    api.get<ArcadePair[]>(`/arcade/pairs?count=${count}`),
+  odd: (rounds = 10) => api.get<ArcadeRound[]>(`/arcade/odd?rounds=${rounds}`),
 };
 
 export const settingsApi = {
