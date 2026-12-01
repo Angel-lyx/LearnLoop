@@ -279,8 +279,6 @@ export interface ArenaRunResult {
   awarded: number;
 }
 
-export type BuddyPersona = "senior" | "roast" | "robot";
-
 export interface BuddyMessage {
   role: "user" | "assistant";
   content: string;
@@ -289,6 +287,41 @@ export interface BuddyMessage {
 export interface BuddyReply {
   reply: string;
   source: "ai" | "fallback";
+}
+
+export interface FriendSummary {
+  user_id: number;
+  username: string;
+  unread: number;
+  last_message: string | null;
+  last_at: string | null;
+}
+
+export interface FriendRequest {
+  id: number;
+  user_id: number;
+  username: string;
+  created_at: string;
+}
+
+export interface FriendsOverview {
+  friends: FriendSummary[];
+  requests: FriendRequest[];
+}
+
+export interface FriendSearchHit {
+  user_id: number;
+  username: string;
+  relation: "self" | "friend" | "sent" | "received" | "none";
+}
+
+export interface DirectMessage {
+  id: number;
+  from_id: number;
+  to_id: number;
+  username: string;
+  content: string;
+  created_at: string;
 }
 
 export interface WrappedStats {

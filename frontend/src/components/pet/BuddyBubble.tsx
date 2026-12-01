@@ -1,26 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 
 import { buddyApi } from "../../lib/api";
-import type { BuddyMessage, BuddyPersona } from "../../types";
-
-const PERSONAS: { id: BuddyPersona; label: string }[] = [
-  { id: "senior", label: "学姐" },
-  { id: "roast", label: "学长" },
-  { id: "robot", label: "机器人" },
-];
+import type { BuddyMessage } from "../../types";
+import FriendPanel from "./FriendPanel";
 
 const STORAGE_KEY = "learnloop.buddy.history";
 const MAX_TURNS = 6;
+const OPENER = "我是你的学习搭子。告诉我现在卡在哪，我给你下一步动作。";
 
-const OPENERS: Record<BuddyPersona, string> = {
-  senior: "在呢。今天想先做哪件事？",
-  roast: "说吧，今天又打算从哪件开始拖？",
-  robot: "请描述任务，我会给出执行顺序。",
-};
+type Tab = "bot" | "friends";
 
 export default function BuddyBubble() {
   const [open, setOpen] = useState(false);
-  const [persona, setPersona] = useState<BuddyPersona>("senior");
+  const [tab, setTab] = useState<Tab>("bot");
   const [messages, setMessages] = useState<BuddyMessage[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -41,7 +33,10 @@ export default function BuddyBubble() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-MAX_TURNS)));
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(messages.slice(-MAX_TURNS)),
+      );
     } catch {
       // 隐私模式下写不进去，只影响下次打开是否记得
     }
@@ -49,7 +44,7 @@ export default function BuddyBubble() {
 
   useEffect(() => {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
-  }, [messages, open]);
+  }, [messages, open, tab]);
 
   async function send() {
     const text = input.trim();
@@ -64,7 +59,7 @@ export default function BuddyBubble() {
     setError(null);
 
     try {
-      const reply = await buddyApi.talk(text, persona, history);
+      const reply = await buddyApi.talk(text, history);
       setMessages((previous) =>
         [...previous, { role: "assistant" as const, content: reply.reply }].slice(
           -MAX_TURNS,
@@ -82,24 +77,31 @@ export default function BuddyBubble() {
       <div className="relative flex flex-col items-end">
         {open && (
           <div
-            className="card absolute bottom-full right-0 mb-2 flex w-72 flex-col p-3"
+            className="card absolute bottom-full right-0 mb-2 flex w-80 flex-col p-3"
             style={{ boxShadow: "var(--shadow-float)" }}
           >
             <div className="flex items-center justify-between">
               <div className="flex gap-1">
-                {PERSONAS.map((item) => (
-                  <button
-                    key={item.id}
-                    onClick={() => setPersona(item.id)}
-                    className={`rounded-full px-2 py-0.5 text-[11px] ${
-                      persona === item.id
-                        ? "bg-brand-50 text-brand-600"
-                        : "text-ink-400 hover:text-ink-600"
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
+                <button
+                  onClick={() => setTab("bot")}
+                  className={`rounded-full px-2 py-0.5 text-[11px] ${
+                    tab === "bot"
+                      ? "bg-brand-50 text-brand-600"
+                      : "text-ink-400 hover:text-ink-600"
+                  }`}
+                >
+                  机器人
+                </button>
+                <button
+                  onClick={() => setTab("friends")}
+                  className={`rounded-full px-2 py-0.5 text-[11px] ${
+                    tab === "friends"
+                      ? "bg-brand-50 text-brand-600"
+                      : "text-ink-400 hover:text-ink-600"
+                  }`}
+                >
+                  好友
+                </button>
               </div>
               <button
                 onClick={() => setOpen(false)}
@@ -109,53 +111,57 @@ export default function BuddyBubble() {
               </button>
             </div>
 
-            <div
-              ref={listRef}
-              className="mt-2 max-h-52 space-y-1.5 overflow-auto pr-1"
-            >
-              {messages.length === 0 && (
-                <p className="py-3 text-center text-[11px] leading-relaxed text-ink-400">
-                  {OPENERS[persona]}
-                </p>
-              )}
-              {messages.map((message, index) => (
+            {tab === "friends" ? (
+              <FriendPanel />
+            ) : (
+              <>
                 <div
-                  key={`${message.role}-${index}`}
-                  className={`max-w-[85%] whitespace-pre-wrap rounded-xl px-2.5 py-1.5 text-[12px] leading-relaxed ${
-                    message.role === "user"
-                      ? "ml-auto bg-brand-500 text-white"
-                      : "bg-paper-100 text-ink-800"
-                  }`}
+                  ref={listRef}
+                  className="mt-2 max-h-52 space-y-1.5 overflow-auto pr-1"
                 >
-                  {message.content}
+                  {messages.length === 0 && (
+                    <p className="py-3 text-center text-[11px] leading-relaxed text-ink-400">
+                      {OPENER}
+                    </p>
+                  )}
+                  {messages.map((message, index) => (
+                    <div
+                      key={`${message.role}-${index}`}
+                      className={`max-w-[85%] whitespace-pre-wrap rounded-xl px-2.5 py-1.5 text-[12px] leading-relaxed ${
+                        message.role === "user"
+                          ? "ml-auto bg-brand-500 text-white"
+                          : "bg-paper-100 text-ink-800"
+                      }`}
+                    >
+                      {message.content}
+                    </div>
+                  ))}
+                  {busy && <div className="text-[11px] text-ink-400">正在想…</div>}
                 </div>
-              ))}
-              {busy && (
-                <div className="text-[11px] text-ink-400">正在想…</div>
-              )}
-            </div>
 
-            {error && <p className="mt-1 text-[11px] text-red-500">{error}</p>}
+                {error && <p className="mt-1 text-[11px] text-red-500">{error}</p>}
 
-            <div className="mt-2 flex gap-1.5">
-              <input
-                value={input}
-                onChange={(event) => setInput(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") void send();
-                }}
-                maxLength={500}
-                placeholder="问点什么…"
-                className="min-w-0 flex-1 rounded-lg border border-paper-200 px-2 py-1.5 text-xs outline-none focus:border-brand-500"
-              />
-              <button
-                onClick={() => void send()}
-                disabled={busy || !input.trim()}
-                className="rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-600 disabled:opacity-50"
-              >
-                发送
-              </button>
-            </div>
+                <div className="mt-2 flex gap-1.5">
+                  <input
+                    value={input}
+                    onChange={(event) => setInput(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") void send();
+                    }}
+                    maxLength={500}
+                    placeholder="问点什么…"
+                    className="min-w-0 flex-1 rounded-lg border border-paper-200 px-2 py-1.5 text-xs outline-none focus:border-brand-500"
+                  />
+                  <button
+                    onClick={() => void send()}
+                    disabled={busy || !input.trim()}
+                    className="rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+                  >
+                    发送
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         )}
 

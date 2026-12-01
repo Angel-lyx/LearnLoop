@@ -246,6 +246,36 @@ class RoomMessage(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
 
 
+class Friendship(SQLModel, table=True):
+    """好友关系。一条记录就是一次申请，status 变成 accepted 就算成为好友。
+
+    方向由 user_id → friend_id 固定，查询时两个方向都要匹配，
+    所以唯一约束只保证「同一对人不会重复发申请」，不保证方向唯一。
+    """
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "friend_id", name="uq_friendship_pair"),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True, foreign_key="user.id")
+    friend_id: int = Field(index=True, foreign_key="user.id")
+    status: str = Field(default="pending", max_length=12)  # pending / accepted
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class DirectMessage(SQLModel, table=True):
+    """好友之间的私聊消息。read_at 为空表示对方还没看。"""
+
+    id: int | None = Field(default=None, primary_key=True)
+    from_id: int = Field(index=True, foreign_key="user.id")
+    to_id: int = Field(index=True, foreign_key="user.id")
+    content: str = Field(max_length=500)
+    read_at: datetime | None = Field(default=None)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
 class FocusSession(SQLModel, table=True):
     """一次专注番茄。只记完成的，中途放弃的不落库。"""
 

@@ -13,14 +13,17 @@ import type {
   AuthUser,
   BonusItem,
   BuddyMessage,
-  BuddyPersona,
   BuddyReply,
   Course,
   DailyQuote,
   Dimension,
+  DirectMessage,
   Exam,
   FocusResult,
   FocusSummary,
+  FriendRequest,
+  FriendSearchHit,
+  FriendsOverview,
   Material,
   MindMapDoc,
   Mistake,
@@ -327,8 +330,26 @@ export const statsApi = {
 };
 
 export const buddyApi = {
-  talk: (message: string, persona: BuddyPersona, history: BuddyMessage[]) =>
-    api.post<BuddyReply>("/ai/buddy", { message, persona, history }),
+  talk: (message: string, history: BuddyMessage[]) =>
+    api.post<BuddyReply>("/ai/buddy", { message, history }),
+};
+
+export const friendsApi = {
+  overview: () => api.get<FriendsOverview>("/friends"),
+  search: (username: string) =>
+    api.get<FriendSearchHit[]>(`/friends/search?q=${encodeURIComponent(username)}`),
+  request: (username: string) =>
+    api.post<FriendRequest>(`/friends/requests`, { username }),
+  accept: (requestId: number) =>
+    api.post<void>(`/friends/requests/${requestId}/accept`, {}),
+  reject: (requestId: number) => api.delete(`/friends/requests/${requestId}`),
+  remove: (friendId: number) => api.delete(`/friends/${friendId}`),
+  messages: (friendId: number, afterId = 0) =>
+    api.get<DirectMessage[]>(
+      `/friends/${friendId}/messages${afterId ? `?after_id=${afterId}` : ""}`,
+    ),
+  send: (friendId: number, content: string) =>
+    api.post<DirectMessage>(`/friends/${friendId}/messages`, { content }),
 };
 
 export const arcadeApi = {

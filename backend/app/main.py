@@ -16,6 +16,7 @@ from .routers import (
     ai,
     exams,
     focus,
+    friends,
     health,
     maps,
     materials,
@@ -84,6 +85,7 @@ def create_app(init_database: bool = True) -> FastAPI:
     app.include_router(mistakes.router)
     app.include_router(exams.router)
     app.include_router(focus.router)
+    app.include_router(friends.router)
     app.include_router(tasks.router)
     app.include_router(maps.router)
     app.include_router(research.router)

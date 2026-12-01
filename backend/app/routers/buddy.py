@@ -21,19 +21,13 @@ BUDDY_INTERVAL = 3.0
 _last_call: dict[int, float] = {}
 
 PERSONAS = {
-    "senior": (
-        "温柔学姐",
-        "你是耐心的学姐，说话温和、具体，先肯定再提醒。",
-    ),
-    "roast": (
-        "毒舌学长",
-        "你是嘴硬心软的学长，说话短、带点刺，但不攻击人、不贬低努力。",
-    ),
     "robot": (
         "无情机器人",
         "你是效率至上的机器人，只给结论和可执行步骤，不寒暄。",
     ),
 }
+# 现在只剩机器人一个角色，人设不再由前端切换
+BOT_LABEL, BOT_STYLE = PERSONAS["robot"]
 
 MAX_TASKS = 5
 MAX_POINTS = 5
@@ -113,7 +107,7 @@ async def talk(
             "source": "fallback",
         }
 
-    label, style = PERSONAS[payload.persona]
+    label, style = BOT_LABEL, BOT_STYLE
     system = (
         f"你是 LearnLoop 的学习搭子，人设是「{label}」：{style}\n"
         f"下面是你了解到的用户情况：\n{_context(session, user)}\n"

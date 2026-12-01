@@ -10,9 +10,7 @@ def test_without_key_returns_guidance(client):
 
 
 def test_with_key_uses_model(client, fake_llm):
-    response = client.post(
-        "/api/ai/buddy", json={"message": "我该先做哪件事", "persona": "roast"}
-    )
+    response = client.post("/api/ai/buddy", json={"message": "我该先做哪件事"})
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["source"] == "ai"
@@ -39,8 +37,10 @@ def test_history_is_capped(client, fake_llm):
     assert response.status_code == 422
 
 
-def test_unknown_persona_is_rejected(client):
+def test_persona_field_is_ignored(client, fake_llm):
+    """前端已经删掉人设切换，老客户端再传 persona 也不该报错。"""
     response = client.post(
-        "/api/ai/buddy", json={"message": "你好", "persona": "陌生人"}
+        "/api/ai/buddy", json={"message": "你好", "persona": "roast"}
     )
-    assert response.status_code == 422
+    assert response.status_code == 200, response.text
+    assert response.json()["source"] == "ai"

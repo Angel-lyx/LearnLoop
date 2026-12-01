@@ -10,7 +10,6 @@ class BuddyMessage(BaseModel):
 
 class BuddyRequest(BaseModel):
     message: str = Field(min_length=1, max_length=500)
-    persona: Literal["senior", "roast", "robot"] = "senior"
     history: list[BuddyMessage] = Field(default_factory=list, max_length=8)
 
     @field_validator("message")
