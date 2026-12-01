@@ -253,3 +253,19 @@ export interface ArenaRunResult {
   xp: number;
   awarded: number;
 }
+
+export interface WrappedStats {
+  range: { start: string; end: string };
+  materials: number;
+  pages: number;
+  annotated_pages: number;
+  mistakes: number;
+  mastered: number;
+  tasks_done: number;
+  active_days: number;
+  longest_streak: number;
+  night_ratio: number;
+  top_subject: { name: string; score: number } | null;
+  weak_subject: { name: string; unmastered: number } | null;
+  empty: boolean;
+}

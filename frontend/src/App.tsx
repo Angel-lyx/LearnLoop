@@ -14,6 +14,7 @@ import SearchPage from "./pages/SearchPage";
 import SettingsPage from "./pages/SettingsPage";
 import SubjectDetailPage from "./pages/SubjectDetailPage";
 import SubjectsPage from "./pages/SubjectsPage";
+import WrappedPage from "./pages/WrappedPage";
 import { useAuthStore } from "./stores/authStore";
 
 // mind-elixir 体积较大，进入导图页时才加载
@@ -55,6 +56,7 @@ function Workspace() {
         />
         <Route path="review" element={<ReviewPage />} />
         <Route path="arena" element={<ArenaPage />} />
+        <Route path="wrapped" element={<WrappedPage />} />
         <Route path="search" element={<SearchPage />} />
         <Route path="research" element={<ResearchPage />} />
         <Route path="settings" element={<SettingsPage />} />

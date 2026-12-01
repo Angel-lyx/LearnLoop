@@ -23,6 +23,7 @@ import type {
   ScoreRule,
   Subject,
   Task,
+  WrappedStats,
 } from "../types";
 
 export class ApiError extends Error {
@@ -273,6 +274,16 @@ export const arenaApi = {
     best_combo: number;
     duration_ms: number;
   }) => api.post<ArenaRunResult>("/arena/runs", payload),
+};
+
+export const statsApi = {
+  wrapped: (start?: string, end?: string) => {
+    const query = new URLSearchParams();
+    if (start) query.set("start", start);
+    if (end) query.set("end", end);
+    const suffix = query.toString();
+    return api.get<WrappedStats>(`/stats/wrapped${suffix ? `?${suffix}` : ""}`);
+  },
 };
 
 export const settingsApi = {

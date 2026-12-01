@@ -23,6 +23,7 @@ from .routers import (
     research,
     search,
     settings as settings_router,
+    stats,
     subjects,
     tasks,
 )
@@ -83,6 +84,7 @@ def create_app(init_database: bool = True) -> FastAPI:
     app.include_router(maps.router)
     app.include_router(research.router)
     app.include_router(search.router)
+    app.include_router(stats.router)
     app.include_router(backup.router)
     _mount_frontend(app)
     return app
