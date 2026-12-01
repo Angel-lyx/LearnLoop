@@ -18,6 +18,7 @@ import {
 } from "../lib/focus";
 import { SCENES, dailySceneIndex, sceneAt } from "../lib/focusScenes";
 import { NOISE_LABELS, NoisePlayer, type NoiseKind } from "../lib/noise";
+import { firstDroppedFile, pastedImageFile } from "../lib/dnd";
 import { usePlayerStore } from "../stores/playerStore";
 import type { FocusSummary, RoomMessage, RoomState } from "../types";
 
@@ -92,6 +93,7 @@ export default function FocusPage() {
   const [chatInput, setChatInput] = useState("");
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement | null>(null);
 
   const lastTick = useRef(Date.now());
@@ -583,10 +585,29 @@ export default function FocusPage() {
                 </button>
               </div>
 
-              <div className="mt-4 border-t border-dashed border-[#e5ddca] pt-3">
+              <div
+                className={`mt-4 rounded-lg border-t border-dashed pt-3 transition ${
+                  dragging
+                    ? "border-[#e0ae57] bg-[#fdf6e8] ring-2 ring-[#e0ae57]/40"
+                    : "border-[#e5ddca]"
+                }`}
+                onDragOver={(event) => {
+                  if (!room) return;
+                  event.preventDefault();
+                  setDragging(true);
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={(event) => {
+                  if (!room) return;
+                  event.preventDefault();
+                  setDragging(false);
+                  const file = firstDroppedFile(event.dataTransfer);
+                  if (file) void sendFile(file);
+                }}
+              >
                 <div className="flex items-center justify-between text-[12px] text-ink-400">
                   <span>聊天</span>
-                  <span>{messages.length} 条</span>
+                  <span>{dragging ? "松手就发送" : `${messages.length} 条`}</span>
                 </div>
 
                 <div className="mt-2 max-h-40 space-y-1.5 overflow-auto pr-1">
@@ -655,6 +676,13 @@ export default function FocusPage() {
                     onChange={(event) => setChatInput(event.target.value)}
                     onKeyDown={(event) => {
                       if (event.key === "Enter") void sendChat();
+                    }}
+                    onPaste={(event) => {
+                      const image = pastedImageFile(event.clipboardData?.items);
+                      if (image) {
+                        event.preventDefault();
+                        void sendFile(image);
+                      }
                     }}
                     maxLength={500}
                     placeholder="说点什么…"
