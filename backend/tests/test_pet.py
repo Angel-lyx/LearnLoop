@@ -2,7 +2,7 @@
 
 from datetime import date, timedelta
 
-from app.services.pet import tier_for
+from app.services.pet import stardust_for, tier_for, wing_lights
 
 TODAY = date.today().isoformat()
 
@@ -36,6 +36,8 @@ def test_new_account_starts_as_seed(client):
     assert pet["progress"] == 0.0
     assert pet["can_checkin"] is False
     assert pet["checked_in_today"] is False
+    assert pet["stardust"] == 0
+    assert pet["wing_lights"] == 0
 
 
 def test_completing_task_awards_points(client):
@@ -204,6 +206,13 @@ def test_welcome_bundle_grants_once_for_existing_data(client):
     assert second["points"] == 22
 
 
+def test_ledger_hides_zero_point_marker(client):
+    _pet(client)  # 新账号的启程礼包是 0 分，只留标记，不该出现在明细里
+    response = client.get("/api/pet/ledger")
+    assert response.status_code == 200
+    assert response.json() == []
+
+
 def test_tier_thresholds():
     assert tier_for(0) == 1
     assert tier_for(799) == 1
@@ -215,3 +224,19 @@ def test_tier_thresholds():
     assert tier_for(5099) == 4
     assert tier_for(5100) == 5
     assert tier_for(99_999) == 5
+
+
+def test_stardust_starts_after_feathered():
+    assert stardust_for(0) == 0
+    assert stardust_for(5099) == 0
+    assert stardust_for(5100) == 0
+    assert stardust_for(6200) == 1100
+
+
+def test_wing_lights_every_thousand_capped_at_six():
+    assert wing_lights(0) == 0
+    assert wing_lights(999) == 0
+    assert wing_lights(1000) == 1
+    assert wing_lights(5999) == 5
+    assert wing_lights(6000) == 6
+    assert wing_lights(99_999) == 6

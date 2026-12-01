@@ -134,7 +134,7 @@ Caddy 会自动申请 Let's Encrypt 证书，80/443 直接可用。
 - **全局搜索**：跨学科、资料、错题、导图检索
 - **每日一句**：左侧栏底部按天换一句；配了 DeepSeek Key 时由 AI 现写并按「账号 + 日期」缓存，同一天不变；没配 Key 或生成失败时回落到内置句库，不会空着
 - **音乐播放器**：全站悬浮，上传本地音乐、播放列表、单曲/列表/随机、音量
-- **学习精灵**：完成任务、消灭错题、批注等行为攒积分，五档连续成长；每日打卡、休息提醒都在悬浮面板里，可在设置中关闭
+- **学习精灵**：完成任务、消灭错题、批注等行为攒积分，五档连续成长；羽化后攒星尘点亮光翼；每日打卡、休息提醒都在悬浮面板里，可在设置中关闭
 - **备份**：设置页一键导出 zip（记录 + 上传文件），导入只覆盖当前账号
 
 ## 目录结构
@@ -143,7 +143,7 @@ Caddy 会自动申请 Let's Encrypt 证书，80/443 直接可用。
 backend/            FastAPI 服务
   app/routers/      认证、学科、资料、错题、考试、任务、导图、保研、搜索、备份、每日一句、精灵
   app/services/     LLM 客户端、计划排期、成绩计算、精灵积分
-  tests/            pytest（177 项）
+  tests/            pytest（180 项）
   data/             运行时 SQLite 与上传文件（不提交）
 frontend/           React 应用
   src/pages/        页面（含登录页）
@@ -158,8 +158,8 @@ scripts/            文档校验与转换脚本
 ## 测试
 
 ```bash
-cd backend  && .venv/Scripts/python.exe -m pytest     # 177 passed
-cd frontend && pnpm test                              # 72 passed
+cd backend  && .venv/Scripts/python.exe -m pytest     # 180 passed
+cd frontend && pnpm test                              # 79 passed
 cd frontend && pnpm build                             # 类型检查 + 打包
 node scripts/check-docs.mjs                           # 文档结构校验（设计文档 + 项目简介）
 ```
@@ -173,6 +173,7 @@ node e2e/mistakes.mjs   # 设置 Key、错题识别与分析、掌握状态
 node e2e/study.mjs      # 考试 → 复习计划 → 今日任务 → 导图保存
 node e2e/research.mjs   # 必修成绩、综测加分、细则解析、综合成绩
 node e2e/final.mjs      # 全局搜索、音乐播放器、备份导出
+node e2e/pet.mjs        # 学习精灵：完成任务加分、打卡、面板展示
 ```
 
 `final.mjs` 使用本机 Edge（`channel: msedge`），因为 Playwright 自带 Chromium 不含音频编解码。

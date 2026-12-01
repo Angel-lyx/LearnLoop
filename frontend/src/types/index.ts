@@ -209,6 +209,8 @@ export interface PetData {
   can_checkin: boolean;
   checked_in_today: boolean;
   streak_days: number;
+  stardust: number;
+  wing_lights: number;
 }
 
 export interface PetPointEntry {

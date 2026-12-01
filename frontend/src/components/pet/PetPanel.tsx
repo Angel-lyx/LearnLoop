@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { petApi } from "../../lib/api";
 import { formatPoints, tierLabel } from "../../lib/pet";
+import { TIER_LINES, nextLine } from "../../lib/petLines";
 import type { PetData, PetPointEntry } from "../../types";
 import PetSprite from "./PetSprite";
 
@@ -37,6 +38,9 @@ export default function PetPanel({
   onClose,
 }: Props) {
   const [ledger, setLedger] = useState<PetPointEntry[]>([]);
+  const [line] = useState(() =>
+    nextLine(`panel-${data.tier}`, TIER_LINES[data.tier] ?? []),
+  );
 
   useEffect(() => {
     let alive = true;
@@ -85,8 +89,16 @@ export default function PetPanel({
         </button>
       </div>
 
+      <div className="mt-1 text-[11px] leading-relaxed text-ink-400">{line}</div>
+
       <div className="mt-2 flex items-center gap-3">
-        <PetSprite tier={data.tier} progress={data.progress} tired={tired} size={64} />
+        <PetSprite
+          tier={data.tier}
+          progress={data.progress}
+          tired={tired}
+          lights={data.wing_lights}
+          size={64}
+        />
         <div className="min-w-0">
           <div className="text-[22px] font-bold leading-tight text-ink-950">
             {formatPoints(data.points)}
@@ -109,7 +121,7 @@ export default function PetPanel({
       <div className="mt-1 text-[11px] text-ink-400">
         {data.next_threshold
           ? `距${tierLabel(data.tier + 1)}还差 ${formatPoints(remaining)} 分`
-          : "已经羽化，之后攒星尘"}
+          : `星尘 ${formatPoints(data.stardust)} · 光翼 ${data.wing_lights}/6`}
       </div>
 
       <div className="mt-2 flex items-center justify-between text-[11px] text-ink-400">

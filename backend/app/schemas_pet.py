@@ -20,6 +20,8 @@ class PetRead(BaseModel):
     can_checkin: bool
     checked_in_today: bool
     streak_days: int
+    stardust: int
+    wing_lights: int
 
 
 class PointEntryRead(BaseModel):

@@ -31,6 +31,7 @@ def _studied_today(session: Session, user_id: int, day: date) -> bool:
 def _payload(session: Session, user: User) -> dict:
     pet = pet_service.get_or_create_pet(session, user.id)
     today = date.today()
+    stardust = pet_service.stardust_for(pet.points)
     return {
         "points": pet.points,
         "tier": pet.tier,
@@ -43,6 +44,8 @@ def _payload(session: Session, user: User) -> dict:
         and _studied_today(session, user.id, today),
         "checked_in_today": pet.last_checkin_on == today,
         "streak_days": pet.streak_days,
+        "stardust": stardust,
+        "wing_lights": pet_service.wing_lights(stardust),
     }
 
 
@@ -89,7 +92,7 @@ def read_ledger(
 ) -> list[dict]:
     rows = session.exec(
         select(PointEntry)
-        .where(PointEntry.user_id == user.id)
+        .where(PointEntry.user_id == user.id, PointEntry.points > 0)
         .order_by(PointEntry.created_at.desc(), PointEntry.id.desc())
         .limit(limit)
     ).all()

@@ -4,14 +4,33 @@ interface Props {
   tier: number;
   progress: number;
   tired?: boolean;
+  /** 羽化后点亮的纹路数，0–6 */
+  lights?: number;
   size?: number;
 }
 
 const BODY_RADIUS = [7.5, 9, 11.5, 12.5, 13];
 
+/** 六道纹路的位置：左翼三点、右翼三点，按点亮数依次亮起 */
+const RUNES: [number, number][] = [
+  [-21, -1],
+  [-18, 3],
+  [-15, 6],
+  [15, 6],
+  [18, 3],
+  [21, -1],
+];
+
 function Leaves() {
   return (
     <g>
+      <path
+        d="M 0 6 Q 0 2 0 -2"
+        stroke="#7FB069"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        fill="none"
+      />
       <ellipse
         cx="-7"
         cy="-13"
@@ -42,21 +61,45 @@ function Cape() {
   );
 }
 
-function Wings() {
+function Horns() {
   return (
-    <g opacity="0.85">
-      <path
-        d="M -11 -2 C -23 -11 -28 2 -19 10 C -15 14 -12 9 -10 5 Z"
-        fill="#CFE0FF"
-        stroke="#9DB8E8"
-        strokeWidth="1"
-      />
-      <path
-        d="M 11 -2 C 23 -11 28 2 19 10 C 15 14 12 9 10 5 Z"
-        fill="#CFE0FF"
-        stroke="#9DB8E8"
-        strokeWidth="1"
-      />
+    <g fill="#E3C79A" stroke="#C8A96E" strokeWidth="0.8">
+      <path d="M -5 -11 L -3 -17 L -1 -11 Z" />
+      <path d="M 1 -11 L 3 -17 L 5 -11 Z" />
+    </g>
+  );
+}
+
+function Wings({ lights }: { lights: number }) {
+  return (
+    <g>
+      <g opacity="0.85">
+        <path
+          d="M -11 -2 C -23 -11 -28 2 -19 10 C -15 14 -12 9 -10 5 Z"
+          fill="#CFE0FF"
+          stroke="#9DB8E8"
+          strokeWidth="1"
+        />
+        <path
+          d="M 11 -2 C 23 -11 28 2 19 10 C 15 14 12 9 10 5 Z"
+          fill="#CFE0FF"
+          stroke="#9DB8E8"
+          strokeWidth="1"
+        />
+      </g>
+      {RUNES.map(([x, y], index) => {
+        const lit = index < lights;
+        return (
+          <circle
+            key={`${x}-${y}`}
+            cx={x}
+            cy={y}
+            r="1.5"
+            fill={lit ? "#FFD98A" : "#AFC4E8"}
+            opacity={lit ? 1 : 0.5}
+          />
+        );
+      })}
     </g>
   );
 }
@@ -88,13 +131,14 @@ function SleepyFace() {
 }
 
 /**
- * 几何精灵：五档共用同一副骨架，升级只叠加叶子、披风、光翼，
+ * 几何精灵：五档共用同一副骨架，升级只叠加叶子、手臂、披风与光翼，
  * 体型在档位内随进度连续放大，避免「换了个物种」的跳变。
  */
 export default function PetSprite({
   tier,
   progress,
   tired = false,
+  lights = 0,
   size = 56,
 }: Props) {
   const level = Math.min(Math.max(Math.round(tier), 1), 5);
@@ -119,15 +163,13 @@ export default function PetSprite({
       <circle cx="32" cy="34" r="24" fill="url(#pet-halo)" opacity={glow} />
 
       <g transform={`translate(32 34) scale(${scale})`}>
-        {level >= 5 && <Wings />}
+        {level >= 5 && <Wings lights={lights} />}
         {level >= 4 && <Cape />}
+        {level >= 4 && <Horns />}
         {level >= 2 && <Leaves />}
-        <circle
-          r={radius}
-          fill="#F6E6C8"
-          stroke="#C8A96E"
-          strokeWidth="1.4"
-        />
+
+        <circle r={radius} fill="#F6E6C8" stroke="#C8A96E" strokeWidth="1.4" />
+
         {level === 1 && (
           <g>
             <circle
@@ -140,7 +182,25 @@ export default function PetSprite({
             <circle r="2.4" fill="#E8B65B" opacity="0.9" />
           </g>
         )}
+
+        {level >= 3 && (
+          <g>
+            <ellipse cx="-12.5" cy="5" rx="3" ry="2.2" fill="#F6E6C8" stroke="#C8A96E" strokeWidth="1" />
+            <ellipse cx="12.5" cy="5" rx="3" ry="2.2" fill="#F6E6C8" stroke="#C8A96E" strokeWidth="1" />
+          </g>
+        )}
+
         {level >= 3 && (tired ? <SleepyFace /> : <Face />)}
+
+        {level >= 5 && (
+          <circle
+            r={radius + 6}
+            fill="none"
+            stroke="#FFD98A"
+            strokeWidth="1"
+            opacity="0.55"
+          />
+        )}
       </g>
 
       {tired && (

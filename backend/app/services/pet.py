@@ -46,6 +46,18 @@ ANNOTATION_MATERIAL_CAP = 30
 WELCOME_CAP = 300
 WELCOME_REF = "v1"
 
+# 羽化之后积分转为星尘，每满 1000 点亮光翼上一道纹路
+STARDUST_PER_LIGHT = 1000
+WING_MAX_LIGHTS = 6
+
+
+def stardust_for(points: int) -> int:
+    return max(points - TIERS[-1], 0)
+
+
+def wing_lights(stardust: int) -> int:
+    return min(WING_MAX_LIGHTS, stardust // STARDUST_PER_LIGHT)
+
 
 def tier_for(points: int) -> int:
     return 1 + sum(1 for threshold in TIERS[1:] if points >= threshold)
