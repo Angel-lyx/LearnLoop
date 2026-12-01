@@ -1,5 +1,5 @@
 import json
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -58,6 +58,14 @@ class AISettingsRead(BaseModel):
 
 class AIKeyUpdate(BaseModel):
     api_key: str = Field(min_length=8, max_length=200)
+
+
+class DailyQuoteRead(BaseModel):
+    """每日一句。source 区分是 AI 现写的还是内置句库降级的，方便排查生成失败。"""
+
+    day: date
+    text: str
+    source: Literal["ai", "fallback"]
 
 
 class Variant(BaseModel):

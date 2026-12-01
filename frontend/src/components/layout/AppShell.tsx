@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 
 import MusicPlayer from "../player/MusicPlayer";
+import QuoteCard from "./QuoteCard";
 import { useAuthStore } from "../../stores/authStore";
 import { useSubjectStore } from "../../stores/subjectStore";
 
@@ -105,19 +106,22 @@ export default function AppShell() {
           ))}
         </nav>
 
-        <div className="mt-auto rounded-xl border border-white/60 bg-white/45 px-3 py-3 text-[11px] leading-relaxed text-ink-400 backdrop-blur">
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-ink-700" title={user?.username}>
-              👤 {user?.username ?? "未登录"}
-            </span>
-            <button
-              onClick={() => void logout()}
-              className="shrink-0 text-ink-400 transition-colors hover:text-red-500"
-            >
-              退出
-            </button>
+        <div className="mt-auto space-y-3">
+          <QuoteCard />
+          <div className="rounded-xl border border-white/60 bg-white/45 px-3 py-3 text-[11px] leading-relaxed text-ink-400 backdrop-blur">
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate text-ink-700" title={user?.username}>
+                👤 {user?.username ?? "未登录"}
+              </span>
+              <button
+                onClick={() => void logout()}
+                className="shrink-0 text-ink-400 transition-colors hover:text-red-500"
+              >
+                退出
+              </button>
+            </div>
+            <div className="mt-1">学习 → 批注 → 错题 → 复习 → 保研</div>
           </div>
-          <div className="mt-1">学习 → 批注 → 错题 → 复习 → 保研</div>
         </div>
       </aside>
 

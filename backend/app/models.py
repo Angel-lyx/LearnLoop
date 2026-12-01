@@ -1,5 +1,6 @@
 from datetime import date, datetime, timezone
 
+from sqlalchemy import UniqueConstraint
 from sqlmodel import Field, SQLModel
 
 
@@ -182,4 +183,21 @@ class BonusItem(SQLModel, table=True):
     title: str = Field(max_length=200)
     score: float = Field(ge=0, le=100)
     note: str = Field(default="", max_length=500)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class DailyQuote(SQLModel, table=True):
+    """每日一句：AI 生成的句子按「账号 + 日期」落库。
+
+    侧栏每次进入都会读这里，所以同一天只花一次 token；没有配置 Key 或生成失败
+    时不写库，改由内置句库按日期取，既不报错也不会每刷新一次就换一句。
+    """
+
+    __table_args__ = (UniqueConstraint("user_id", "day", name="uq_daily_quote_user_day"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True, foreign_key="user.id")
+    day: date = Field(index=True)
+    text: str = Field(max_length=200)
+    source: str = Field(default="ai", max_length=16)  # ai / fallback
     created_at: datetime = Field(default_factory=utcnow)

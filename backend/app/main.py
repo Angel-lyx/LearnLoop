@@ -16,6 +16,7 @@ from .routers import (
     maps,
     materials,
     mistakes,
+    quote,
     research,
     search,
     settings as settings_router,
@@ -69,6 +70,7 @@ def create_app(init_database: bool = True) -> FastAPI:
     app.include_router(materials.router)
     app.include_router(settings_router.router)
     app.include_router(ai.router)
+    app.include_router(quote.router)
     app.include_router(mistakes.router)
     app.include_router(exams.router)
     app.include_router(tasks.router)

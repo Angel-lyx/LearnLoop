@@ -131,6 +131,7 @@ Caddy 会自动申请 Let's Encrypt 证书，80/443 直接可用。
 
 - **账号**：注册/登录/改密，数据按账号隔离；`REGISTRATION_CODE` 可限制注册
 - **全局搜索**：跨学科、资料、错题、导图检索
+- **每日一句**：左侧栏底部按天换一句；配了 DeepSeek Key 时由 AI 现写并按「账号 + 日期」缓存，同一天不变；没配 Key 或生成失败时回落到内置句库，不会空着
 - **音乐播放器**：全站悬浮，上传本地音乐、播放列表、单曲/列表/随机、音量
 - **备份**：设置页一键导出 zip（记录 + 上传文件），导入只覆盖当前账号
 
@@ -138,9 +139,9 @@ Caddy 会自动申请 Let's Encrypt 证书，80/443 直接可用。
 
 ```
 backend/            FastAPI 服务
-  app/routers/      认证、学科、资料、错题、考试、任务、导图、保研、搜索、备份
+  app/routers/      认证、学科、资料、错题、考试、任务、导图、保研、搜索、备份、每日一句
   app/services/     LLM 客户端、计划排期、成绩计算
-  tests/            pytest（153 项）
+  tests/            pytest（162 项）
   data/             运行时 SQLite 与上传文件（不提交）
 frontend/           React 应用
   src/pages/        页面（含登录页）
@@ -155,8 +156,8 @@ scripts/            文档校验与转换脚本
 ## 测试
 
 ```bash
-cd backend  && .venv/Scripts/python.exe -m pytest     # 153 passed
-cd frontend && pnpm test                              # 54 passed
+cd backend  && .venv/Scripts/python.exe -m pytest     # 162 passed
+cd frontend && pnpm test                              # 60 passed
 cd frontend && pnpm build                             # 类型检查 + 打包
 node scripts/check-docs.mjs                           # 文档结构校验（设计文档 + 项目简介）
 ```

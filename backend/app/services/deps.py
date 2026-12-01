@@ -23,3 +23,16 @@ def get_llm(
     if not key:
         raise HTTPException(status_code=428, detail="还没有配置 API Key，请到设置页填写")
     return LLMClient(key)
+
+
+def get_llm_optional(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> LLMClient | None:
+    """没配 Key 时返回 None。
+
+    每日一句这类「有更好、没有也能用」的功能，不该像错题分析一样直接 428，
+    调用方拿不到客户端时就降级到内置句库。
+    """
+    key = get_api_key(session, user.id)
+    return LLMClient(key) if key else None

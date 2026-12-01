@@ -10,6 +10,13 @@ export interface AuthState {
   needs_invite_code: boolean;
 }
 
+export interface DailyQuote {
+  /** 服务端按北京时间算出的日期，用来判断要不要在跨零点后重新取句 */
+  day: string;
+  text: string;
+  source: "ai" | "fallback";
+}
+
 export interface Subject {
   id: number;
   name: string;

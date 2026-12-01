@@ -141,6 +141,8 @@ class FakeLLM:
         }
         self.calls: list[tuple[str, str]] = []
         self.fail_search = False
+        self.quote_data = {"text": "今天先做最小的一件事，剩下的交给惯性。"}
+        self.fail_quote = False
 
         from datetime import date, timedelta
 
@@ -188,6 +190,12 @@ class FakeLLM:
         self, system: str, user: str, image_urls=None, max_tokens=8192, timeout=120
     ):
         self.calls.append(("json", user))
+        if "每日一句" in system:
+            if self.fail_quote:
+                from app.services.llm import LLMError
+
+                raise LLMError("大模型返回 500：服务暂时不可用", 502)
+            return self.quote_data
         if "思维导图" in system:
             return self.map_data
         if "备考规划师" in system:
@@ -221,9 +229,11 @@ class FakeLLM:
 
 @pytest.fixture(name="fake_llm")
 def fake_llm_fixture(client: TestClient) -> FakeLLM:
-    from app.services.deps import get_llm
+    from app.services.deps import get_llm, get_llm_optional
 
     fake = FakeLLM()
     client.app.dependency_overrides[get_llm] = lambda: fake
+    # 每日一句走「可选 Key」的依赖，同样拿替身，避免真的发起网络请求
+    client.app.dependency_overrides[get_llm_optional] = lambda: fake
     return fake
 

@@ -7,6 +7,7 @@ import type {
   AuthUser,
   BonusItem,
   Course,
+  DailyQuote,
   Dimension,
   Exam,
   Material,
@@ -233,6 +234,10 @@ export const backupApi = {
   exportUrl: "/api/backup/export",
   import: (file: File) =>
     postFile<{ ok: number; uploads: number }>("/backup/import", file),
+};
+
+export const quotesApi = {
+  today: () => api.get<DailyQuote>("/quote/today"),
 };
 
 export const settingsApi = {
