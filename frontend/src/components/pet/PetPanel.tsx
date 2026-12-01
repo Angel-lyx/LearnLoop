@@ -1,0 +1,151 @@
+import { useEffect, useState } from "react";
+
+import { petApi } from "../../lib/api";
+import { formatPoints, tierLabel } from "../../lib/pet";
+import type { PetData, PetPointEntry } from "../../types";
+import PetSprite from "./PetSprite";
+
+const RULE_LABEL: Record<string, string> = {
+  task: "完成今日任务",
+  mistake: "消灭错题",
+  annotation: "新增批注",
+  map: "新建导图",
+  exam: "录入考试",
+  plan: "生成复习计划",
+  course: "录入必修成绩",
+  bonus: "录入综测加分",
+  checkin: "每日打卡",
+  streak7: "连续 7 天",
+  welcome: "启程礼包",
+};
+
+interface Props {
+  data: PetData;
+  tired: boolean;
+  busy: boolean;
+  error: string | null;
+  onCheckin: () => void;
+  onClose: () => void;
+}
+
+export default function PetPanel({
+  data,
+  tired,
+  busy,
+  error,
+  onCheckin,
+  onClose,
+}: Props) {
+  const [ledger, setLedger] = useState<PetPointEntry[]>([]);
+
+  useEffect(() => {
+    let alive = true;
+    petApi
+      .ledger(6)
+      .then((rows) => {
+        if (alive) setLedger(rows);
+      })
+      .catch(() => {
+        if (alive) setLedger([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const percent = Math.round(Math.min(Math.max(data.progress, 0), 1) * 100);
+  const remaining = data.next_threshold
+    ? Math.max(data.next_threshold - data.points, 0)
+    : 0;
+
+  const checkinLabel = busy
+    ? "打卡中…"
+    : data.checked_in_today
+      ? "今天已打卡"
+      : data.can_checkin
+        ? "打卡 +10"
+        : "完成一个任务后可打卡";
+  const checkinDisabled = busy || !data.can_checkin || data.checked_in_today;
+
+  return (
+    <div
+      className="card absolute bottom-full right-0 mb-3 w-72 p-3 backdrop-blur"
+      style={{ boxShadow: "var(--shadow-float)" }}
+    >
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-medium text-ink-600">
+          {tierLabel(data.tier)}
+          {tired ? " · 想睡了" : ""}
+        </span>
+        <button
+          onClick={onClose}
+          className="text-xs text-ink-400 hover:text-ink-600"
+        >
+          收起
+        </button>
+      </div>
+
+      <div className="mt-2 flex items-center gap-3">
+        <PetSprite tier={data.tier} progress={data.progress} tired={tired} size={64} />
+        <div className="min-w-0">
+          <div className="text-[22px] font-bold leading-tight text-ink-950">
+            {formatPoints(data.points)}
+          </div>
+          <div className="text-[11px] text-ink-400">累计积分</div>
+          {data.streak_days > 0 && (
+            <div className="mt-0.5 text-[11px] text-ink-400">
+              连续 {data.streak_days} 天
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-paper-200">
+        <div
+          className="h-full rounded-full bg-brand-500 transition-all"
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+      <div className="mt-1 text-[11px] text-ink-400">
+        {data.next_threshold
+          ? `距${tierLabel(data.tier + 1)}还差 ${formatPoints(remaining)} 分`
+          : "已经羽化，之后攒星尘"}
+      </div>
+
+      <div className="mt-2 flex items-center justify-between text-[11px] text-ink-400">
+        <span>
+          今日 +{formatPoints(data.today_points)} / {data.daily_cap}
+        </span>
+        {data.checked_in_today && <span>今日已打卡</span>}
+      </div>
+
+      <button
+        onClick={onCheckin}
+        disabled={checkinDisabled}
+        className="mt-2 w-full rounded-lg bg-brand-500 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-600 disabled:cursor-not-allowed disabled:bg-paper-200 disabled:text-ink-400"
+      >
+        {checkinLabel}
+      </button>
+
+      {error && <p className="mt-1 text-[11px] text-red-500">{error}</p>}
+
+      {ledger.length > 0 && (
+        <ul className="mt-2 max-h-32 space-y-1 overflow-auto border-t border-paper-200 pt-2">
+          {ledger.map((entry) => (
+            <li
+              key={`${entry.rule}-${entry.ref_id}-${entry.created_at}`}
+              className="flex items-center justify-between text-[11px] text-ink-500"
+            >
+              <span className="truncate">
+                {RULE_LABEL[entry.rule] ?? entry.rule}
+              </span>
+              <span className="ml-2 shrink-0 text-ink-400">
+                +{entry.points} · {entry.day.slice(5)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

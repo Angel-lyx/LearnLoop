@@ -134,19 +134,20 @@ Caddy 会自动申请 Let's Encrypt 证书，80/443 直接可用。
 - **全局搜索**：跨学科、资料、错题、导图检索
 - **每日一句**：左侧栏底部按天换一句；配了 DeepSeek Key 时由 AI 现写并按「账号 + 日期」缓存，同一天不变；没配 Key 或生成失败时回落到内置句库，不会空着
 - **音乐播放器**：全站悬浮，上传本地音乐、播放列表、单曲/列表/随机、音量
+- **学习精灵**：完成任务、消灭错题、批注等行为攒积分，五档连续成长；每日打卡、休息提醒都在悬浮面板里，可在设置中关闭
 - **备份**：设置页一键导出 zip（记录 + 上传文件），导入只覆盖当前账号
 
 ## 目录结构
 
 ```
 backend/            FastAPI 服务
-  app/routers/      认证、学科、资料、错题、考试、任务、导图、保研、搜索、备份、每日一句
-  app/services/     LLM 客户端、计划排期、成绩计算
-  tests/            pytest（162 项）
+  app/routers/      认证、学科、资料、错题、考试、任务、导图、保研、搜索、备份、每日一句、精灵
+  app/services/     LLM 客户端、计划排期、成绩计算、精灵积分
+  tests/            pytest（177 项）
   data/             运行时 SQLite 与上传文件（不提交）
 frontend/           React 应用
   src/pages/        页面（含登录页）
-  src/components/   布局、批注器、错题、导图、考试、播放器
+  src/components/   布局、批注器、错题、导图、考试、播放器、精灵
   src/stores/       Zustand 状态（含账号）
   e2e/              Playwright 冒烟测试
 docs/               产品文档
@@ -157,8 +158,8 @@ scripts/            文档校验与转换脚本
 ## 测试
 
 ```bash
-cd backend  && .venv/Scripts/python.exe -m pytest     # 162 passed
-cd frontend && pnpm test                              # 60 passed
+cd backend  && .venv/Scripts/python.exe -m pytest     # 177 passed
+cd frontend && pnpm test                              # 72 passed
 cd frontend && pnpm build                             # 类型检查 + 打包
 node scripts/check-docs.mjs                           # 文档结构校验（设计文档 + 项目简介）
 ```

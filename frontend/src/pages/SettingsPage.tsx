@@ -2,11 +2,16 @@ import { useEffect, useRef, useState } from "react";
 
 import { authApi, backupApi, settingsApi } from "../lib/api";
 import { useAuthStore } from "../stores/authStore";
+import { usePrefsStore } from "../stores/prefsStore";
 import type { AISettings } from "../types";
 
 export default function SettingsPage() {
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
+  const petVisible = usePrefsStore((state) => state.petVisible);
+  const restReminder = usePrefsStore((state) => state.restReminder);
+  const togglePetVisible = usePrefsStore((state) => state.togglePetVisible);
+  const toggleRestReminder = usePrefsStore((state) => state.toggleRestReminder);
 
   const [settings, setSettings] = useState<AISettings | null>(null);
   const [apiKey, setApiKey] = useState("");
@@ -288,6 +293,39 @@ export default function SettingsPage() {
             <dd className="mt-0.5 break-all text-ink-700">{settings?.base_url ?? "—"}</dd>
           </div>
         </dl>
+      </section>
+
+      <section className="card p-5">
+        <h2 className="text-sm font-medium text-ink-950">学习精灵</h2>
+        <p className="mt-1 text-xs text-ink-400">
+          完成任务、消灭错题会攒积分让精灵长大。它只做记录与陪伴，不会锁住任何功能，
+          也不会上传学习内容。
+        </p>
+        <div className="mt-3 space-y-2 text-sm text-ink-700">
+          <label className="flex items-center justify-between gap-3">
+            <span>显示学习精灵</span>
+            <input
+              type="checkbox"
+              checked={petVisible}
+              onChange={togglePetVisible}
+              className="h-4 w-4 accent-[var(--color-brand-500)]"
+            />
+          </label>
+          <label className="flex items-center justify-between gap-3">
+            <span>
+              休息提醒
+              <span className="ml-2 text-xs text-ink-400">
+                连续学习 90 分钟提醒一次
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              checked={restReminder}
+              onChange={toggleRestReminder}
+              className="h-4 w-4 accent-[var(--color-brand-500)]"
+            />
+          </label>
+        </div>
       </section>
 
       <section className="card p-5">

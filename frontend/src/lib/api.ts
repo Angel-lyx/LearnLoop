@@ -13,6 +13,8 @@ import type {
   Material,
   MindMapDoc,
   Mistake,
+  PetData,
+  PetPointEntry,
   ResearchOverview,
   ScoreRule,
   Subject,
@@ -238,6 +240,13 @@ export const backupApi = {
 
 export const quotesApi = {
   today: () => api.get<DailyQuote>("/quote/today"),
+};
+
+export const petApi = {
+  read: () => api.get<PetData>("/pet"),
+  checkin: () => api.post<PetData>("/pet/checkin", {}),
+  ledger: (limit = 20) =>
+    api.get<PetPointEntry[]>(`/pet/ledger?limit=${limit}`),
 };
 
 export const settingsApi = {

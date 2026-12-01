@@ -58,6 +58,10 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     set({ items: before.map((item) => (item.id === taskId ? { ...item, done } : item)) });
     try {
       await tasksApi.update(taskId, { done });
+      // 勾上任务会加分，通知悬浮精灵立刻刷新并冒一个「+20」
+      if (done && typeof window !== "undefined") {
+        window.dispatchEvent(new Event("learnloop:pet-refresh"));
+      }
     } catch (error) {
       set({ items: before, error: toMessage(error) });
     }

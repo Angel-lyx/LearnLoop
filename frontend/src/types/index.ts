@@ -197,3 +197,24 @@ export interface ResearchOverview {
     score: number;
   };
 }
+
+export interface PetData {
+  points: number;
+  tier: number;
+  tier_name: string;
+  next_threshold: number | null;
+  progress: number;
+  today_points: number;
+  daily_cap: number;
+  can_checkin: boolean;
+  checked_in_today: boolean;
+  streak_days: number;
+}
+
+export interface PetPointEntry {
+  rule: string;
+  ref_id: string;
+  points: number;
+  day: string;
+  created_at: string;
+}
