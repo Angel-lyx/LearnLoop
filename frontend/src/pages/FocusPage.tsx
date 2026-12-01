@@ -137,11 +137,24 @@ export default function FocusPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [countdown]);
 
-  // 带 ?room= 进入，或者用上次记住的房间，自动加入
+  // 带 ?room= 进入 → 用网址参数；否则用本地记住的；都没有就问后端要
   useEffect(() => {
-    const code = joinedCode ?? readSavedRoomCode();
-    if (!code) return;
-    void restoreRoom(code, Boolean(joinedCode));
+    if (joinedCode) {
+      void restoreRoom(joinedCode, true);
+      return;
+    }
+    const saved = readSavedRoomCode();
+    if (saved) {
+      void restoreRoom(saved, false);
+      return;
+    }
+    // 换设备或隧道换了域名时，本地是空的，靠账号上的记录找回来
+    focusApi
+      .lastRoom()
+      .then((state) => {
+        if (state.code) void restoreRoom(state.code, false);
+      })
+      .catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [joinedCode]);
 

@@ -252,3 +252,24 @@ def test_room_upload_rejects_oversized_image(client):
         files={"file": ("big.png", too_big, "image/png")},
     )
     assert response.status_code == 413
+
+
+def test_last_room_follows_join(client):
+    code = client.post("/api/focus/rooms", json={}).json()["code"]
+    assert client.get("/api/focus/last-room").json()["code"] == code
+
+    other = client.post("/api/focus/rooms", json={}).json()["code"]
+    client.delete(f"/api/focus/rooms/{code}")
+    client.post(f"/api/focus/rooms/{other}/join")
+    assert client.get("/api/focus/last-room").json()["code"] == other
+
+
+def test_last_room_is_per_account(client, other_client):
+    client.post("/api/focus/rooms", json={})
+    assert other_client.get("/api/focus/last-room").json()["code"] is None
+
+
+def test_last_room_disappears_when_room_closed(client):
+    code = client.post("/api/focus/rooms", json={}).json()["code"]
+    client.delete(f"/api/focus/rooms/{code}")
+    assert client.get("/api/focus/last-room").json()["code"] is None

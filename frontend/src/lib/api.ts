@@ -293,6 +293,8 @@ export const focusApi = {
     ),
   fileUrl: (code: string, messageId: number) =>
     `/api/focus/rooms/${code.toUpperCase()}/messages/${messageId}/file`,
+  lastRoom: () =>
+    api.get<{ code: string | null; title: string | null }>("/focus/last-room"),
 };
 
 export const arenaApi = {

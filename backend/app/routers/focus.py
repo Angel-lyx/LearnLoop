@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, 
 from fastapi.responses import FileResponse
 from sqlmodel import Session, select
 
-from ..auth import get_current_user, owned
+from ..auth import get_current_user, get_setting, owned, save_setting
 from ..config import settings
 from ..db import get_session
 from ..models import (
@@ -37,6 +37,8 @@ FOCUS_POINTS = 15
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 CODE_LENGTH = 6
 ONLINE_SECONDS = 90
+# 上次待过的自习室，存成账号设置，换设备/换网址也能找回来
+LAST_ROOM_KEY = "focus_last_room"
 
 # 自习室可以发的附件：图片走缩略图展示，文档走下载卡片
 ROOM_IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
@@ -178,6 +180,7 @@ def create_room(
     session.add(room)
     session.flush()
     _touch_member(session, room, user.id, "idle")
+    save_setting(session, user.id, LAST_ROOM_KEY, room.code)
     session.commit()
     session.refresh(room)
     return _room_payload(session, room)
@@ -193,8 +196,35 @@ def join_room(
     if room.closed:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "这个自习室已经关闭")
     _touch_member(session, room, user.id, "idle")
+    # 记在账号上而不是浏览器里：换设备、换网址（隧道地址每次不同）都能回到同一个房间
+    save_setting(session, user.id, LAST_ROOM_KEY, room.code)
     session.commit()
     return _room_payload(session, room)
+
+
+@router.get("/last-room")
+def read_last_room(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """上次待过的自习室。房间没了或已关闭就返回空，前端会清掉本地记录。"""
+    code = get_setting(session, user.id, LAST_ROOM_KEY)
+    if not code:
+        return {"code": None, "title": None}
+
+    room = session.exec(select(FocusRoom).where(FocusRoom.code == code)).first()
+    if room is None or room.closed:
+        return {"code": None, "title": None}
+
+    member = session.exec(
+        select(FocusMember).where(
+            FocusMember.room_id == room.id, FocusMember.user_id == user.id
+        )
+    ).first()
+    if member is None:
+        return {"code": None, "title": None}
+
+    return {"code": room.code, "title": room.title}
 
 
 @router.post("/rooms/{code}/heartbeat", response_model=RoomRead)
