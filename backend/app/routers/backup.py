@@ -14,9 +14,11 @@ from ..config import settings
 from ..db import get_session
 from ..models import (
     Annotation,
+    ArenaRun,
     BonusItem,
     Course,
     Exam,
+    FocusSession,
     Material,
     MindMap,
     Mistake,
@@ -74,6 +76,8 @@ def export_backup(
     bonus = _scoped(session, BonusItem, user)
     pet_rows = _scoped(session, UserPet, user)
     point_entries = _scoped(session, PointEntry, user)
+    focus_sessions = _scoped(session, FocusSession, user)
+    arena_runs = _scoped(session, ArenaRun, user)
 
     annotations_by_material: dict[int, list[dict]] = {}
     for annotation in _scoped(session, Annotation, user):
@@ -104,6 +108,8 @@ def export_backup(
         "bonus": _dump(bonus),
         "pet": _dump(pet_rows),
         "points": _dump(point_entries),
+        "focus": _dump(focus_sessions),
+        "arena": _dump(arena_runs),
         # API Key 属于凭证，不进备份包；换机器后重新填写即可
         "settings": {"score_weights": get_setting(session, user.id, WEIGHTS_KEY)},
     }
@@ -143,6 +149,8 @@ def _delete_user_data(session: Session, user: User) -> list[str]:
         BonusItem,
         PointEntry,
         UserPet,
+        FocusSession,
+        ArenaRun,
     ):
         for row in _scoped(session, model, user):
             session.delete(row)
@@ -267,6 +275,10 @@ def _restore(
         session.add(_build(UserPet, _require_dict(raw, "pet"), user.id))
     for raw in manifest.get("points") or []:
         session.add(_build(PointEntry, _require_dict(raw, "points"), user.id))
+    for raw in manifest.get("focus") or []:
+        session.add(_build(FocusSession, _require_dict(raw, "focus"), user.id))
+    for raw in manifest.get("arena") or []:
+        session.add(_build(ArenaRun, _require_dict(raw, "arena"), user.id))
 
     weights = (manifest.get("settings") or {}).get("score_weights")
     if isinstance(weights, str) and weights.strip():

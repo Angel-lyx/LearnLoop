@@ -3,6 +3,8 @@ import type {
   AISettings,
   Analysis,
   AnnotationPage,
+  ArenaQuestion,
+  ArenaRunResult,
   AuthState,
   AuthUser,
   BonusItem,
@@ -10,6 +12,8 @@ import type {
   DailyQuote,
   Dimension,
   Exam,
+  FocusResult,
+  FocusSummary,
   Material,
   MindMapDoc,
   Mistake,
@@ -247,6 +251,28 @@ export const petApi = {
   checkin: () => api.post<PetData>("/pet/checkin", {}),
   ledger: (limit = 20) =>
     api.get<PetPointEntry[]>(`/pet/ledger?limit=${limit}`),
+};
+
+export const focusApi = {
+  summary: () => api.get<FocusSummary>("/focus/summary"),
+  finish: (minutes: number, taskId?: number) =>
+    api.post<FocusResult>("/focus/sessions", {
+      minutes,
+      task_id: taskId ?? null,
+    }),
+};
+
+export const arenaApi = {
+  questions: (count = 10, subjectId?: number) =>
+    api.get<ArenaQuestion[]>(
+      `/arena/questions?count=${count}${subjectId ? `&subject_id=${subjectId}` : ""}`,
+    ),
+  saveRun: (payload: {
+    correct: number;
+    total: number;
+    best_combo: number;
+    duration_ms: number;
+  }) => api.post<ArenaRunResult>("/arena/runs", payload),
 };
 
 export const settingsApi = {

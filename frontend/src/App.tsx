@@ -3,7 +3,9 @@ import { Navigate, Route, Routes } from "react-router-dom";
 
 import AppShell from "./components/layout/AppShell";
 import { setUnauthorizedHandler } from "./lib/api";
+import ArenaPage from "./pages/ArenaPage";
 import DashboardPage from "./pages/DashboardPage";
+import FocusPage from "./pages/FocusPage";
 import LoginPage from "./pages/LoginPage";
 import MaterialViewerPage from "./pages/MaterialViewerPage";
 import ResearchPage from "./pages/ResearchPage";
@@ -36,6 +38,8 @@ function Splash() {
 function Workspace() {
   return (
     <Routes>
+      {/* 专注自习室是全屏页面，不套侧栏与底部导航 */}
+      <Route path="focus" element={<FocusPage />} />
       <Route element={<AppShell />}>
         <Route index element={<DashboardPage />} />
         <Route path="subjects" element={<SubjectsPage />} />
@@ -50,6 +54,7 @@ function Workspace() {
           }
         />
         <Route path="review" element={<ReviewPage />} />
+        <Route path="arena" element={<ArenaPage />} />
         <Route path="search" element={<SearchPage />} />
         <Route path="research" element={<ResearchPage />} />
         <Route path="settings" element={<SettingsPage />} />

@@ -203,6 +203,19 @@ class DailyQuote(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
 
 
+class FocusSession(SQLModel, table=True):
+    """一次专注番茄。只记完成的，中途放弃的不落库。"""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True, foreign_key="user.id")
+    day: date = Field(default_factory=date.today, index=True)
+    started_at: datetime = Field(default_factory=utcnow)
+    minutes: int = Field(ge=5, le=120)
+    kind: str = Field(default="focus", max_length=16)  # focus / break
+    completed: bool = Field(default=True)
+    task_id: int | None = Field(default=None, index=True, foreign_key="task.id")
+
+
 class UserPet(SQLModel, table=True):
     """学习精灵的当前状态：累计积分、档位、连续天数、上次打卡日期。
 
@@ -215,6 +228,20 @@ class UserPet(SQLModel, table=True):
     streak_days: int = Field(default=0, ge=0)
     last_checkin_on: date | None = Field(default=None)
     updated_at: datetime = Field(default_factory=utcnow)
+
+
+class ArenaRun(SQLModel, table=True):
+    """一次错题闯关的战绩。xp 由服务端按答对题数算，不信任前端传来的数字。"""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True, foreign_key="user.id")
+    correct: int = Field(default=0, ge=0)
+    total: int = Field(default=0, ge=0)
+    best_combo: int = Field(default=0, ge=0)
+    duration_ms: int = Field(default=0, ge=0)
+    xp: int = Field(default=0, ge=0)
+    day: date = Field(default_factory=date.today, index=True)
+    created_at: datetime = Field(default_factory=utcnow)
 
 
 class PointEntry(SQLModel, table=True):

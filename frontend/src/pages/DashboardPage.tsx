@@ -70,9 +70,17 @@ export default function DashboardPage() {
           <h1 className="page-title">主页</h1>
           <p className="mt-1.5 text-sm text-ink-400">{dateText} · 今天也按计划推进</p>
         </div>
-        <Link to="/review" className="btn btn-soft hidden sm:inline-flex">
-          查看今日任务
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link to="/focus" className="btn btn-soft">
+            专注 25 分钟
+          </Link>
+          <Link to="/arena" className="btn btn-soft">
+            错题闯关
+          </Link>
+          <Link to="/review" className="btn btn-soft hidden sm:inline-flex">
+            查看今日任务
+          </Link>
+        </div>
       </header>
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">

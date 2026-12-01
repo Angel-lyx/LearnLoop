@@ -220,3 +220,36 @@ export interface PetPointEntry {
   day: string;
   created_at: string;
 }
+
+export interface FocusSummary {
+  today_minutes: number;
+  week_minutes: number;
+  today_sessions: number;
+  total_minutes: number;
+  streak_days: number;
+}
+
+export interface FocusResult {
+  id: number;
+  minutes: number;
+  kind: string;
+  day: string;
+  awarded: number;
+}
+
+export interface ArenaQuestion {
+  key: string;
+  mistake_id: number;
+  question: string;
+  answer: string;
+  knowledge_points: string[];
+}
+
+export interface ArenaRunResult {
+  id: number;
+  correct: number;
+  total: number;
+  best_combo: number;
+  xp: number;
+  awarded: number;
+}

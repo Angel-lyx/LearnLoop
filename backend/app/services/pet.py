@@ -37,6 +37,8 @@ POINTS = {
     "bonus": 5,
     "checkin": 10,
     "streak7": 30,
+    "focus": 15,
+    "arena": 0,  # 按答对题数动态计算，调用时显式传 amount
 }
 
 # 同一份资料的批注积分封顶，避免一页页刷

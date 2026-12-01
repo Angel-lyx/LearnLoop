@@ -8,10 +8,12 @@ from fastapi.responses import FileResponse
 from .config import settings
 from .db import init_db
 from .routers import (
+    arena,
     auth,
     backup,
     ai,
     exams,
+    focus,
     health,
     maps,
     materials,
@@ -71,10 +73,12 @@ def create_app(init_database: bool = True) -> FastAPI:
     app.include_router(materials.router)
     app.include_router(settings_router.router)
     app.include_router(ai.router)
+    app.include_router(arena.router)
     app.include_router(quote.router)
     app.include_router(pet.router)
     app.include_router(mistakes.router)
     app.include_router(exams.router)
+    app.include_router(focus.router)
     app.include_router(tasks.router)
     app.include_router(maps.router)
     app.include_router(research.router)

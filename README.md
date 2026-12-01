@@ -121,6 +121,8 @@ Caddy 会自动申请 Let's Encrypt 证书，80/443 直接可用。
 - **错题**：文字或图片/PDF 录入（OCR 自动转文字）→ AI 分析错因、给正确解法、出 3 道同类变式题 → 标记已掌握 / 删除
 - **导图**：AI 综合资料、错题与考试生成可编辑思维导图，支持拖拽与保存
 - **复习计划**：录入考试后，AI 先联网补充高频考点与真题资料，再结合你的资料、错题与考试范围倒排每日任务；给出专题覆盖表（高/中/低频），最近 10 天附可直接背的考点速览、易错点与自测题；计划落库可回看；今日任务自动汇总逾期项，勾选完成回写进度
+- **专注自习室**：25 分钟番茄 + 短休/长休自动切换，雨 / 咖啡厅 / 图书馆三种白噪音，完成的番茄自动落库并给精灵加分；全屏独立页面，不套侧栏
+- **错题闯关**：从错题变式题抽题，3 条命、60 秒、连击倍率，翻牌自评；结算按答对题数给精灵加分，答错扣命不扣分
 
 ### 保研
 
@@ -141,12 +143,12 @@ Caddy 会自动申请 Let's Encrypt 证书，80/443 直接可用。
 
 ```
 backend/            FastAPI 服务
-  app/routers/      认证、学科、资料、错题、考试、任务、导图、保研、搜索、备份、每日一句、精灵
+  app/routers/      认证、学科、资料、错题、考试、任务、导图、保研、搜索、备份、每日一句、精灵、专注、闯关
   app/services/     LLM 客户端、计划排期、成绩计算、精灵积分
-  tests/            pytest（180 项）
+  tests/            pytest（195 项）
   data/             运行时 SQLite 与上传文件（不提交）
 frontend/           React 应用
-  src/pages/        页面（含登录页）
+  src/pages/        页面（含登录页、专注自习室、错题闯关）
   src/components/   布局、批注器、错题、导图、考试、播放器、精灵
   src/stores/       Zustand 状态（含账号）
   e2e/              Playwright 冒烟测试
@@ -158,8 +160,8 @@ scripts/            文档校验与转换脚本
 ## 测试
 
 ```bash
-cd backend  && .venv/Scripts/python.exe -m pytest     # 180 passed
-cd frontend && pnpm test                              # 79 passed
+cd backend  && .venv/Scripts/python.exe -m pytest     # 195 passed
+cd frontend && pnpm test                              # 92 passed
 cd frontend && pnpm build                             # 类型检查 + 打包
 node scripts/check-docs.mjs                           # 文档结构校验（设计文档 + 项目简介）
 ```
