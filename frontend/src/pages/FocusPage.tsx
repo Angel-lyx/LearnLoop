@@ -19,7 +19,7 @@ import {
 import { SCENES, dailySceneIndex, sceneAt } from "../lib/focusScenes";
 import { NOISE_LABELS, NoisePlayer, type NoiseKind } from "../lib/noise";
 import { usePlayerStore } from "../stores/playerStore";
-import type { FocusSummary, RoomState } from "../types";
+import type { FocusSummary, RoomMessage, RoomState } from "../types";
 
 type Mode = "countdown" | "stopwatch";
 
@@ -54,6 +54,9 @@ export default function FocusPage() {
   const [roomError, setRoomError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [noise, setNoise] = useState<NoiseKind | "off">("off");
+  const [messages, setMessages] = useState<RoomMessage[]>([]);
+  const [chatInput, setChatInput] = useState("");
+  const [sending, setSending] = useState(false);
 
   const lastTick = useRef(Date.now());
   const recorded = useRef(false);
@@ -236,6 +239,48 @@ export default function FocusPage() {
       setRoom(await focusApi.joinRoom(code));
     } catch {
       setRoomError("邀请码不对，或者自习室已经关闭");
+    }
+  }
+
+  // 房间里每 4 秒拉一次聊天记录
+  useEffect(() => {
+    if (!room) {
+      setMessages([]);
+      return;
+    }
+
+    let alive = true;
+    const load = async () => {
+      try {
+        const rows = await focusApi.messages(room.code);
+        if (alive) setMessages(rows);
+      } catch {
+        // 掉线时保留上一条消息，不打断阅读
+      }
+    };
+
+    void load();
+    const timer = window.setInterval(load, 4000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [room?.code]);
+
+  async function sendChat() {
+    const text = chatInput.trim();
+    if (!text || !room || sending) return;
+
+    setSending(true);
+    try {
+      await focusApi.sendMessage(room.code, text);
+      setChatInput("");
+      setMessages(await focusApi.messages(room.code));
+    } catch {
+      showToast("消息没发出去，稍后再试");
+    } finally {
+      setSending(false);
     }
   }
 
@@ -473,6 +518,48 @@ export default function FocusPage() {
                 >
                   退出
                 </button>
+              </div>
+
+              <div className="mt-4 border-t border-dashed border-[#e5ddca] pt-3">
+                <div className="flex items-center justify-between text-[12px] text-ink-400">
+                  <span>聊天</span>
+                  <span>{messages.length} 条</span>
+                </div>
+
+                <div className="mt-2 max-h-40 space-y-1.5 overflow-auto pr-1">
+                  {messages.length === 0 ? (
+                    <p className="text-[12px] text-ink-400">
+                      还没有人说话，打个招呼吧
+                    </p>
+                  ) : (
+                    messages.map((message) => (
+                      <div key={message.id} className="text-[12px] leading-relaxed">
+                        <span className="text-ink-400">{message.username}：</span>
+                        <span className="text-ink-800">{message.content}</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <div className="mt-2 flex gap-2">
+                  <input
+                    value={chatInput}
+                    onChange={(event) => setChatInput(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") void sendChat();
+                    }}
+                    maxLength={500}
+                    placeholder="说点什么…"
+                    className="min-w-0 flex-1 rounded-lg border border-[#e5ddca] bg-white px-3 py-2 text-[12px] outline-none focus:border-[#e0ae57]"
+                  />
+                  <button
+                    onClick={() => void sendChat()}
+                    disabled={sending || !chatInput.trim()}
+                    className="rounded-lg bg-[#e0ae57] px-3.5 py-2 text-[12px] font-semibold text-[#3a2f1c] disabled:opacity-50"
+                  >
+                    发送
+                  </button>
+                </div>
               </div>
             </>
           ) : (

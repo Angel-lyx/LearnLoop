@@ -5,6 +5,7 @@ import AppShell from "./components/layout/AppShell";
 import { setUnauthorizedHandler } from "./lib/api";
 import ArcadePage from "./pages/ArcadePage";
 import ArenaPage from "./pages/ArenaPage";
+import CalendarPage from "./pages/CalendarPage";
 import DashboardPage from "./pages/DashboardPage";
 import FocusPage from "./pages/FocusPage";
 import GalaxyPage from "./pages/GalaxyPage";
@@ -16,7 +17,6 @@ import SearchPage from "./pages/SearchPage";
 import SettingsPage from "./pages/SettingsPage";
 import SubjectDetailPage from "./pages/SubjectDetailPage";
 import SubjectsPage from "./pages/SubjectsPage";
-import WrappedPage from "./pages/WrappedPage";
 import { useAuthStore } from "./stores/authStore";
 
 // mind-elixir 体积较大，进入导图页时才加载
@@ -58,7 +58,8 @@ function Workspace() {
         />
         <Route path="review" element={<ReviewPage />} />
         <Route path="arena" element={<ArenaPage />} />
-        <Route path="wrapped" element={<WrappedPage />} />
+        <Route path="calendar" element={<CalendarPage />} />
+        <Route path="wrapped" element={<Navigate to="/calendar" replace />} />
         <Route path="galaxy" element={<GalaxyPage />} />
         <Route path="arcade" element={<ArcadePage />} />
         <Route path="search" element={<SearchPage />} />

@@ -78,8 +78,8 @@ export default function DashboardPage() {
           <Link to="/arena" className="btn btn-soft">
             错题闯关
           </Link>
-          <Link to="/wrapped" className="btn btn-soft hidden sm:inline-flex">
-            学期年报
+          <Link to="/calendar" className="btn btn-soft hidden sm:inline-flex">
+            学习日历
           </Link>
           <Link to="/arcade" className="btn btn-soft hidden sm:inline-flex">
             游乐场

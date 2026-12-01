@@ -118,3 +118,56 @@ def test_room_shows_member_minutes(client):
 
     room = client.get(f"/api/focus/rooms/{code}").json()
     assert room["members"][0]["minutes_today"] == 25
+
+
+def test_chat_requires_joining(client, other_client):
+    code = client.post("/api/focus/rooms", json={}).json()["code"]
+
+    blocked = other_client.post(
+        f"/api/focus/rooms/{code}/messages", json={"content": "在吗"}
+    )
+    assert blocked.status_code == 403
+
+    other_client.post(f"/api/focus/rooms/{code}/join")
+    ok = other_client.post(
+        f"/api/focus/rooms/{code}/messages", json={"content": "在吗"}
+    )
+    assert ok.status_code == 201, ok.text
+    assert ok.json()["username"] == "roommate"
+    assert ok.json()["content"] == "在吗"
+
+
+def test_chat_lists_in_order_and_supports_after_id(client, other_client):
+    code = client.post("/api/focus/rooms", json={}).json()["code"]
+    client.post(f"/api/focus/rooms/{code}/join")
+    client.post(f"/api/focus/rooms/{code}/messages", json={"content": "第一句"})
+
+    other_client.post(f"/api/focus/rooms/{code}/join")
+    other_client.post(
+        f"/api/focus/rooms/{code}/messages", json={"content": "第二句"}
+    )
+
+    rows = client.get(f"/api/focus/rooms/{code}/messages").json()
+    assert [row["content"] for row in rows] == ["第一句", "第二句"]
+
+    after = client.get(
+        f"/api/focus/rooms/{code}/messages?after_id={rows[0]['id']}"
+    ).json()
+    assert [row["content"] for row in after] == ["第二句"]
+
+
+def test_chat_is_scoped_to_its_room(client):
+    first = client.post("/api/focus/rooms", json={}).json()["code"]
+    second = client.post("/api/focus/rooms", json={}).json()["code"]
+
+    client.post(f"/api/focus/rooms/{first}/messages", json={"content": "A 的话"})
+
+    assert client.get(f"/api/focus/rooms/{second}/messages").json() == []
+
+
+def test_chat_rejects_blank_content(client):
+    code = client.post("/api/focus/rooms", json={}).json()["code"]
+    response = client.post(
+        f"/api/focus/rooms/{code}/messages", json={"content": "   "}
+    )
+    assert response.status_code == 422

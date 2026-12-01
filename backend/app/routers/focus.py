@@ -9,12 +9,19 @@ from ..models import (
     FocusMember,
     FocusRoom,
     FocusSession,
+    RoomMessage,
     Task,
     User,
     utcnow,
 )
 from ..schemas_focus import FocusCreate, FocusRead, FocusSummary
-from ..schemas_room import RoomCreate, RoomHeartbeat, RoomRead
+from ..schemas_room import (
+    RoomCreate,
+    RoomHeartbeat,
+    RoomMessageCreate,
+    RoomMessageRead,
+    RoomRead,
+)
 from ..services.pet import award_safe
 
 router = APIRouter(prefix="/api/focus", tags=["focus"])
@@ -179,6 +186,82 @@ def close_room(
     room.closed = True
     session.add(room)
     session.commit()
+
+
+@router.post(
+    "/rooms/{code}/messages",
+    response_model=RoomMessageRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def send_message(
+    code: str,
+    payload: RoomMessageCreate,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    room = _room_or_404(session, code)
+    if room.closed:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "这个自习室已经关闭")
+
+    member = session.exec(
+        select(FocusMember).where(
+            FocusMember.room_id == room.id, FocusMember.user_id == user.id
+        )
+    ).first()
+    if member is None:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "先加入这个自习室才能发言"
+        )
+
+    content = payload.content.strip()
+    if not content:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "说点什么吧")
+
+    message = RoomMessage(room_id=room.id, user_id=user.id, content=content)
+    session.add(message)
+    session.commit()
+    session.refresh(message)
+    return {
+        "id": message.id,
+        "username": user.username,
+        "content": message.content,
+        "created_at": message.created_at,
+    }
+
+
+@router.get("/rooms/{code}/messages", response_model=list[RoomMessageRead])
+def list_messages(
+    code: str,
+    after_id: int | None = Query(default=None, ge=0),
+    limit: int = Query(default=50, ge=1, le=100),
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> list[dict]:
+    room = _room_or_404(session, code)
+
+    statement = select(RoomMessage).where(RoomMessage.room_id == room.id)
+    if after_id:
+        statement = statement.where(RoomMessage.id > after_id)
+
+    rows = session.exec(statement.order_by(RoomMessage.id).limit(limit)).all()
+    if not rows:
+        return []
+
+    users = {
+        row.id: row
+        for row in session.exec(
+            select(User).where(User.id.in_({item.user_id for item in rows}))
+        ).all()
+    }
+    return [
+        {
+            "id": row.id,
+            "username": users[row.user_id].username if row.user_id in users else "同学",
+            "content": row.content,
+            "created_at": row.created_at,
+        }
+        for row in rows
+    ]
 
 
 @router.post(

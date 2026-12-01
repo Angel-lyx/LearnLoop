@@ -231,6 +231,16 @@ class FocusMember(SQLModel, table=True):
     last_seen_at: datetime = Field(default_factory=utcnow)
 
 
+class RoomMessage(SQLModel, table=True):
+    """自习室里的公开聊天。只保留最近的消息，房间关闭后随房间一起失效。"""
+
+    id: int | None = Field(default=None, primary_key=True)
+    room_id: int = Field(index=True, foreign_key="focusroom.id")
+    user_id: int = Field(index=True, foreign_key="user.id")
+    content: str = Field(max_length=500)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
 class FocusSession(SQLModel, table=True):
     """一次专注番茄。只记完成的，中途放弃的不落库。"""
 

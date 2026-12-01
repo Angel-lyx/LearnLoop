@@ -251,6 +251,13 @@ export interface RoomState {
   members: RoomMember[];
 }
 
+export interface RoomMessage {
+  id: number;
+  username: string;
+  content: string;
+  created_at: string;
+}
+
 export interface ArenaQuestion {
   key: string;
   mistake_id: number;

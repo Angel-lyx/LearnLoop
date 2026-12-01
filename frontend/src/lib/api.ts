@@ -1,4 +1,5 @@
 import type { GalaxyLink, GalaxyNode } from "./galaxy";
+import type { CalendarPayload } from "./calendar";
 import type {
   AIPlan,
   AISettings,
@@ -26,6 +27,7 @@ import type {
   PetData,
   PetPointEntry,
   ResearchOverview,
+  RoomMessage,
   RoomState,
   ScoreRule,
   Subject,
@@ -276,6 +278,14 @@ export const focusApi = {
     api.post<RoomState>(`/focus/rooms/${code.toUpperCase()}/heartbeat`, { status }),
   closeRoom: (code: string) =>
     api.delete(`/focus/rooms/${code.toUpperCase()}`),
+  messages: (code: string, afterId = 0) =>
+    api.get<RoomMessage[]>(
+      `/focus/rooms/${code.toUpperCase()}/messages${afterId ? `?after_id=${afterId}` : ""}`,
+    ),
+  sendMessage: (code: string, content: string) =>
+    api.post<RoomMessage>(`/focus/rooms/${code.toUpperCase()}/messages`, {
+      content,
+    }),
 };
 
 export const arenaApi = {
@@ -301,6 +311,10 @@ export const statsApi = {
   },
   galaxy: () =>
     api.get<{ nodes: GalaxyNode[]; links: GalaxyLink[] }>("/stats/galaxy"),
+  calendar: (month?: string) =>
+    api.get<CalendarPayload>(
+      `/stats/calendar${month ? `?month=${month}` : ""}`,
+    ),
 };
 
 export const buddyApi = {

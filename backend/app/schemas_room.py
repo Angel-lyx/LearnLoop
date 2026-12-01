@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 
@@ -21,3 +23,14 @@ class RoomRead(BaseModel):
     title: str
     closed: bool
     members: list[RoomMemberRead]
+
+
+class RoomMessageCreate(BaseModel):
+    content: str = Field(min_length=1, max_length=500)
+
+
+class RoomMessageRead(BaseModel):
+    id: int
+    username: str
+    content: str
+    created_at: datetime
