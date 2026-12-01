@@ -10,7 +10,7 @@ export interface QuoteSentence {
   source: string;
 }
 
-export const SENTENCES: QuoteSentence[] = [
+const AFTERNOON: QuoteSentence[] = [
   { text: "世人皆道歧路难，我沿歧路向高山。", source: "作文摘句" },
   { text: "藏锋守拙十年剑，开刃即惊九霄天。", source: "作文摘句" },
   { text: "生命久如暗室，不妨碍我明写春诗。", source: "作文摘句" },
@@ -85,6 +85,66 @@ export const SENTENCES: QuoteSentence[] = [
     source: "鲁迅《华盖集》",
   },
 ];
+
+/** 早上的句子：开局、计划、把人从床上拽起来 */
+const MORNING: QuoteSentence[] = [
+  { text: "一日之计在于晨，先把最难的那件事放到前面。", source: "谚语" },
+  { text: "天亮之前，没有谁能替你醒来。", source: "佚名" },
+  { text: "把今天切成一小块一小块，先吃掉最难的那口。", source: "番茄工作法" },
+  { text: "清晨是最好的纸，愿你写下的都不是废话。", source: "佚名" },
+  { text: "不必一整天都精力充沛，只要现在开始。", source: "佚名" },
+  { text: "起床后的第一个小时，决定了一天的基调。", source: "《高效15法则》" },
+  { text: "你若决定灿烂，山无遮，海无拦。", source: "佚名" },
+  { text: "先把书翻开，剩下的交给时间。", source: "佚名" },
+  { text: "今天只做一件事：把昨天的自己推远一点。", source: "佚名" },
+  { text: "晨光不会等人，但它可以陪你。", source: "佚名" },
+  { text: "早上欠下的清醒，下午要加倍还。", source: "佚名" },
+  { text: "别急着开始一整天，先开始十分钟。", source: "佚名" },
+];
+
+/** 晚上的句子：收尾、放松、放过自己 */
+const EVENING: QuoteSentence[] = [
+  { text: "今天没做完的，明天还有机会，别用熬夜惩罚自己。", source: "佚名" },
+  { text: "复盘十分钟，胜过再刷一小时题。", source: "佚名" },
+  { text: "合上书的那一刻，你比早上多了一点。", source: "佚名" },
+  { text: "夜晚不需要努力，只需要结束。", source: "佚名" },
+  { text: "把明天的第一件事写下来，然后再睡。", source: "佚名" },
+  { text: "月亮也在替你看守那些没想通的问题。", source: "佚名" },
+  { text: "允许自己今天只完成了一半。", source: "佚名" },
+  { text: "睡眠不是浪费时间，它是明天的一部分。", source: "佚名" },
+  { text: "慢一点收尾，明天才不至于手忙脚乱。", source: "佚名" },
+  { text: "夜里有风，也有明天。", source: "佚名" },
+  { text: "别在深夜做决定，清晨的判断更值钱。", source: "佚名" },
+  { text: "今天已经够好了，剩下的交给睡眠。", source: "佚名" },
+];
+
+/** 全部句子，供「整体不重复」这类逻辑使用 */
+export const SENTENCES: QuoteSentence[] = [...MORNING, ...AFTERNOON, ...EVENING];
+
+export type QuotePeriod = "morning" | "afternoon" | "evening";
+
+/** 5:00–10:59 早上，11:00–17:59 下午，其余算晚上 */
+export function periodOf(date: Date): QuotePeriod {
+  const hour = date.getHours();
+  if (hour >= 5 && hour < 11) return "morning";
+  if (hour >= 11 && hour < 18) return "afternoon";
+  return "evening";
+}
+
+/** 某个时段的句库 */
+export function periodSentences(period: QuotePeriod): QuoteSentence[] {
+  if (period === "morning") return MORNING;
+  if (period === "evening") return EVENING;
+  return AFTERNOON;
+}
+
+/** 按「日期 + 时段」选句：同一天同一时段永远相同，跨时段会换 */
+export function periodSentence(date: Date): { period: QuotePeriod; sentence: QuoteSentence } {
+  const period = periodOf(date);
+  const pool = periodSentences(period);
+  const index = dayOrdinal(date) % pool.length;
+  return { period, sentence: pool[(index + pool.length) % pool.length] };
+}
 
 /** 本地日期的序数（按 UTC 零点算，避免时区把日期算错一天） */
 export function dayOrdinal(date: Date): number {

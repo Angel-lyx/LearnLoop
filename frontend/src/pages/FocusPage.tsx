@@ -24,6 +24,8 @@ import type { FocusSummary, RoomMessage, RoomState } from "../types";
 type Mode = "countdown" | "stopwatch";
 
 const MINUTES_KEY = "learnloop.focus.minutes";
+/** 上次待过的自习室，进页面自动回到这里，不用再输邀请码 */
+const ROOM_KEY = "learnloop.focus.room";
 const STATUS_TEXT: Record<RoomState["members"][number]["status"], string> = {
   focus: "专注中",
   break: "休息中",
@@ -36,6 +38,31 @@ function readMinutes(): number {
     return raw ? clampMinutes(Number(raw)) : DEFAULT_MINUTES;
   } catch {
     return DEFAULT_MINUTES;
+  }
+}
+
+function readSavedRoom(): string | null {
+  try {
+    const raw = window.localStorage.getItem(ROOM_KEY);
+    return raw && raw.trim() ? raw.trim().toUpperCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveRoom(code: string): void {
+  try {
+    window.localStorage.setItem(ROOM_KEY, code.trim().toUpperCase());
+  } catch {
+    // 存不进去只影响下次要不要重输码
+  }
+}
+
+function clearSavedRoom(): void {
+  try {
+    window.localStorage.removeItem(ROOM_KEY);
+  } catch {
+    // 忽略
   }
 }
 
@@ -117,13 +144,24 @@ export default function FocusPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [countdown]);
 
-  // 带 ?room= 进入时自动加入
+  // 带 ?room= 进入，或者用上次记住的房间，自动加入
   useEffect(() => {
-    if (!joinedCode) return;
+    const code = joinedCode ?? readSavedRoom();
+    if (!code) return;
     focusApi
-      .joinRoom(joinedCode)
-      .then(setRoom)
-      .catch(() => setRoomError("进不去这个自习室，确认邀请码是否还有效"));
+      .joinRoom(code)
+      .then((joined) => {
+        setRoom(joined);
+        saveRoom(joined.code);
+      })
+      .catch(() => {
+        if (joinedCode) {
+          setRoomError("进不去这个自习室，确认邀请码是否还有效");
+        } else {
+          // 记住的房间已经不存在了，清掉记录，别再自动重试
+          clearSavedRoom();
+        }
+      });
   }, [joinedCode]);
 
   // 每 15 秒心跳一次，同时拉回房间最新状态
@@ -236,7 +274,9 @@ export default function FocusPage() {
     if (!code) return;
     setRoomError(null);
     try {
-      setRoom(await focusApi.joinRoom(code));
+      const joined = await focusApi.joinRoom(code);
+      setRoom(joined);
+      saveRoom(joined.code);
     } catch {
       setRoomError("邀请码不对，或者自习室已经关闭");
     }
@@ -302,6 +342,7 @@ export default function FocusPage() {
     } catch {
       // 不是房主就只是退出，不影响别人
     }
+    clearSavedRoom();
     setRoom(null);
     setCodeInput("");
   }
