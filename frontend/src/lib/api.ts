@@ -27,6 +27,7 @@ import type {
   MindMapDoc,
   Mistake,
   PetData,
+  PetEvolutionItem,
   PetPointEntry,
   ResearchOverview,
   RoomMessage,
@@ -259,6 +260,7 @@ export const petApi = {
   checkin: () => api.post<PetData>("/pet/checkin", {}),
   look: (payload: { outfit?: string | null; backdrop?: string | null }) =>
     api.put<PetData>("/pet/look", payload),
+  evolution: () => api.get<PetEvolutionItem[]>("/pet/evolution"),
   ledger: (limit = 20) =>
     api.get<PetPointEntry[]>(`/pet/ledger?limit=${limit}`),
 };

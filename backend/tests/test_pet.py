@@ -281,3 +281,53 @@ def test_wear_and_remove_look_after_unlock(client):
     removed = client.put("/api/pet/look", json={"outfit": None})
     assert removed.status_code == 200
     assert removed.json()["outfit"] is None
+
+
+def test_evolution_lists_five_tiers(client):
+    rows = client.get("/api/pet/evolution").json()
+    assert [row["tier"] for row in rows] == [1, 2, 3, 4, 5]
+    assert [row["name"] for row in rows] == ["种子", "幼苗", "小精灵", "进阶形态", "羽化"]
+    assert [row["threshold"] for row in rows] == [0, 800, 1850, 3300, 5100]
+    assert all(row["reached_at"] is None for row in rows)
+
+
+def test_evolution_records_reached_time(client):
+    from datetime import date, timedelta
+
+    from app.db import get_session
+    from app.models import PointEntry, UserPet
+
+    _pet(client)
+    user_id = client.get("/api/auth/me").json()["user"]["id"]
+    session = next(client.app.dependency_overrides[get_session]())
+    try:
+        row = session.get(UserPet, user_id)
+        row.points = 900
+        session.add(row)
+        # 两天各记一笔，累计 900 分，跨过 800 的阈值
+        session.add(
+            PointEntry(
+                user_id=user_id,
+                rule="evo-a",
+                ref_id="a",
+                points=500,
+                day=date.today() - timedelta(days=2),
+            )
+        )
+        session.add(
+            PointEntry(
+                user_id=user_id,
+                rule="evo-b",
+                ref_id="b",
+                points=400,
+                day=date.today() - timedelta(days=1),
+            )
+        )
+        session.commit()
+    finally:
+        session.close()
+
+    rows = client.get("/api/pet/evolution").json()
+    assert rows[0]["reached_at"] is None
+    assert rows[1]["reached_at"] is not None
+    assert rows[2]["reached_at"] is None

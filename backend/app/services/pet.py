@@ -279,3 +279,37 @@ def checkin(session: Session, user_id: int, day: date) -> tuple[bool, str]:
         award_safe(session, user_id, "streak7", day.isoformat(), day=day)
 
     return True, "打卡成功"
+
+def evolution(session: Session, user_id: int) -> list[dict]:
+    """从积分流水反推每一档达成的日期。
+
+    不额外建表：按 created_at 顺序累加 points，第一次跨过阈值的那笔流水
+    的时间就是「进化时间」。老用户也能立刻看到完整历史。
+    """
+    rows = session.exec(
+        select(PointEntry)
+        .where(PointEntry.user_id == user_id, PointEntry.points > 0)
+        .order_by(PointEntry.created_at, PointEntry.id)
+    ).all()
+
+    total = 0
+    reached: dict[int, object] = {}
+    pending = list(enumerate(TIERS[1:], start=2))  # (档位, 阈值)
+    pending_index = 0
+
+    for row in rows:
+        total += row.points
+        while pending_index < len(pending) and total >= pending[pending_index][1]:
+            tier, _ = pending[pending_index]
+            reached[tier] = row.created_at
+            pending_index += 1
+
+    return [
+        {
+            "tier": index + 1,
+            "name": TIER_NAMES[index],
+            "threshold": TIERS[index],
+            "reached_at": reached.get(index + 1),
+        }
+        for index in range(len(TIERS))
+    ]

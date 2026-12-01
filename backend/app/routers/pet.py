@@ -6,7 +6,13 @@ from sqlmodel import Session, select
 from ..auth import get_current_user
 from ..db import get_session
 from ..models import PointEntry, User, utcnow
-from ..schemas_pet import PetCheckin, PetLookUpdate, PetRead, PointEntryRead
+from ..schemas_pet import (
+    PetCheckin,
+    PetEvolutionItem,
+    PetLookUpdate,
+    PetRead,
+    PointEntryRead,
+)
 from ..services import pet as pet_service
 from ..services import pet_looks
 
@@ -122,6 +128,15 @@ def update_look(
     result = _payload(session, user)
     session.commit()
     return result
+
+
+@router.get("/evolution", response_model=list[PetEvolutionItem])
+def read_evolution(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> list[dict]:
+    """五档进化路线，附带每档达成时间（从积分流水反推）。"""
+    return pet_service.evolution(session, user.id)
 
 
 @router.get("/ledger", response_model=list[PointEntryRead])

@@ -23,6 +23,15 @@ class PetLookUpdate(BaseModel):
     backdrop: str | None = None
 
 
+class PetEvolutionItem(BaseModel):
+    """一档进化：阈值、名字，以及达成时间（还没到就是 null）。"""
+
+    tier: int
+    name: str
+    threshold: int
+    reached_at: datetime | None = None
+
+
 class PetRead(BaseModel):
     points: int
     tier: int

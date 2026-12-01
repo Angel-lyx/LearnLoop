@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { petApi, tasksApi } from "../../lib/api";
 import { formatPoints, tierLabel } from "../../lib/pet";
 import { TIER_LINES, nextLine } from "../../lib/petLines";
-import type { PetData, PetPointEntry, Task } from "../../types";
+import type { PetData, PetEvolutionItem, PetPointEntry, Task } from "../../types";
 import PetSprite from "./PetSprite";
 
 const RULE_LABEL: Record<string, string> = {
@@ -48,6 +48,7 @@ export default function PetPanel({
   });
   const [lookBusy, setLookBusy] = useState(false);
   const [lookError, setLookError] = useState<string | null>(null);
+  const [evolution, setEvolution] = useState<PetEvolutionItem[]>([]);
   const [line] = useState(() =>
     nextLine(`panel-${data.tier}`, TIER_LINES[data.tier] ?? []),
   );
@@ -97,6 +98,21 @@ export default function PetPanel({
       })
       .finally(() => setLookBusy(false));
   }
+
+  useEffect(() => {
+    let alive = true;
+    petApi
+      .evolution()
+      .then((rows) => {
+        if (alive) setEvolution(rows);
+      })
+      .catch(() => {
+        if (alive) setEvolution([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [data.tier, data.points]);
 
   useEffect(() => {
     let alive = true;
@@ -187,6 +203,58 @@ export default function PetPanel({
           今日 +{formatPoints(data.today_points)} / {data.daily_cap}
         </span>
         {data.checked_in_today && <span>今日已打卡</span>}
+      </div>
+
+      <div className="mt-3 border-t border-dashed border-paper-200 pt-2">
+        <div className="flex items-center justify-between text-[11px] text-ink-400">
+          <span>进化史</span>
+          <span>{data.tier_name}</span>
+        </div>
+        <div className="mt-1.5 grid grid-cols-5 gap-1">
+          {evolution.map((stage) => {
+            const current = stage.tier === data.tier;
+            const reached = stage.tier <= data.tier;
+            const gap = Math.max(stage.threshold - data.points, 0);
+            return (
+              <div
+                key={stage.tier}
+                className={`flex flex-col items-center rounded-lg py-1 ${
+                  current ? "bg-brand-50 ring-1 ring-brand-300" : ""
+                }`}
+                title={
+                  reached
+                    ? stage.reached_at
+                      ? `${stage.name}：${stage.reached_at.slice(0, 10)} 达成`
+                      : `${stage.name}：已达成`
+                    : `${stage.name}：还差 ${gap} 分`
+                }
+              >
+                <span className={reached ? "" : "opacity-30 grayscale"}>
+                  <PetSprite
+                    tier={stage.tier}
+                    progress={current ? data.progress : 1}
+                    lights={data.wing_lights}
+                    size={34}
+                  />
+                </span>
+                <span
+                  className={`mt-0.5 text-[10px] ${
+                    current ? "font-medium text-brand-600" : "text-ink-500"
+                  }`}
+                >
+                  {stage.name}
+                </span>
+                <span className="text-[9px] leading-tight text-ink-400">
+                  {stage.reached_at
+                    ? stage.reached_at.slice(5, 10).replace("-", "/")
+                    : gap > 0
+                      ? `${gap} 分`
+                      : ""}
+                </span>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       <div className="mt-3 border-t border-dashed border-paper-200 pt-2">

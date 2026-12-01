@@ -205,6 +205,13 @@ export interface PetLookItem {
   unlocked: boolean;
 }
 
+export interface PetEvolutionItem {
+  tier: number;
+  name: string;
+  threshold: number;
+  reached_at: string | null;
+}
+
 export interface PetData {
   points: number;
   tier: number;
