@@ -73,7 +73,7 @@ export default function DashboardPage() {
         </div>
         <div className="flex items-center gap-2">
           <Link to="/focus" className="btn btn-soft">
-            专注 25 分钟
+            专注自习
           </Link>
           <Link to="/arena" className="btn btn-soft">
             错题闯关

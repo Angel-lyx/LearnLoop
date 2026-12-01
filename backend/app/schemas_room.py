@@ -1,0 +1,23 @@
+from pydantic import BaseModel, Field
+
+
+class RoomCreate(BaseModel):
+    title: str = Field(default="自习室", max_length=60)
+
+
+class RoomHeartbeat(BaseModel):
+    status: str = Field(default="idle", pattern="^(focus|break|idle)$")
+
+
+class RoomMemberRead(BaseModel):
+    username: str
+    status: str
+    minutes_today: int
+    is_owner: bool
+
+
+class RoomRead(BaseModel):
+    code: str
+    title: str
+    closed: bool
+    members: list[RoomMemberRead]

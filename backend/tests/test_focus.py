@@ -69,3 +69,52 @@ def test_backup_keeps_focus_sessions(client, other_client):
 
     summary = other_client.get("/api/focus/summary").json()
     assert summary["today_minutes"] == 25
+
+
+def test_room_create_and_join(client, other_client):
+    created = client.post("/api/focus/rooms", json={"title": "高数自习"})
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert len(body["code"]) == 6
+    assert body["title"] == "高数自习"
+    assert body["members"][0]["is_owner"] is True
+
+    joined = other_client.post(f"/api/focus/rooms/{body['code']}/join")
+    assert joined.status_code == 200, joined.text
+    names = {member["username"] for member in joined.json()["members"]}
+    assert names == {"tester", "roommate"}
+
+
+def test_heartbeat_updates_status(client, other_client):
+    code = client.post("/api/focus/rooms", json={}).json()["code"]
+    other_client.post(f"/api/focus/rooms/{code}/join")
+
+    beat = other_client.post(
+        f"/api/focus/rooms/{code}/heartbeat", json={"status": "focus"}
+    )
+    assert beat.status_code == 200, beat.text
+    member = next(
+        row for row in beat.json()["members"] if row["username"] == "roommate"
+    )
+    assert member["status"] == "focus"
+
+
+def test_unknown_code_is_404(client):
+    assert client.post("/api/focus/rooms/NOPE00/join").status_code == 404
+    assert client.get("/api/focus/rooms/NOPE00").status_code == 404
+
+
+def test_only_owner_can_close(client, other_client):
+    code = client.post("/api/focus/rooms", json={}).json()["code"]
+
+    assert other_client.delete(f"/api/focus/rooms/{code}").status_code == 403
+    assert client.delete(f"/api/focus/rooms/{code}").status_code == 204
+    assert client.post(f"/api/focus/rooms/{code}/join").status_code == 404
+
+
+def test_room_shows_member_minutes(client):
+    code = client.post("/api/focus/rooms", json={}).json()["code"]
+    client.post("/api/focus/sessions", json={"minutes": 25})
+
+    room = client.get(f"/api/focus/rooms/{code}").json()
+    assert room["members"][0]["minutes_today"] == 25

@@ -26,6 +26,7 @@ import type {
   PetData,
   PetPointEntry,
   ResearchOverview,
+  RoomState,
   ScoreRule,
   Subject,
   Task,
@@ -267,6 +268,14 @@ export const focusApi = {
       minutes,
       task_id: taskId ?? null,
     }),
+  createRoom: (title: string) =>
+    api.post<RoomState>("/focus/rooms", { title }),
+  joinRoom: (code: string) =>
+    api.post<RoomState>(`/focus/rooms/${code.toUpperCase()}/join`, {}),
+  heartbeat: (code: string, status: string) =>
+    api.post<RoomState>(`/focus/rooms/${code.toUpperCase()}/heartbeat`, { status }),
+  closeRoom: (code: string) =>
+    api.delete(`/focus/rooms/${code.toUpperCase()}`),
 };
 
 export const arenaApi = {

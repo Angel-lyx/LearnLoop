@@ -1,68 +1,48 @@
 /**
- * 番茄钟状态机。纯函数，时间由调用方传入，方便单测与校正漂移。
+ * 自习室的两种计时：倒计时（自己定分钟数）与正计时。
  *
- * 规则：专注 25 分钟 → 短休 5 分钟；每完成 4 个专注进入 15 分钟长休。
- * 一个阶段结束时自动停表，由用户点「开始」再继续，避免人离开后空转。
+ * 纯函数、时间由调用方传入，方便单测，也方便用 Date.now 差值校正漂移。
  */
 
-export type Phase = "work" | "break" | "long";
+export const MIN_MINUTES = 5;
+export const MAX_MINUTES = 120;
+export const DEFAULT_MINUTES = 25;
 
-export const WORK_MS = 25 * 60 * 1000;
-export const BREAK_MS = 5 * 60 * 1000;
-export const LONG_BREAK_MS = 15 * 60 * 1000;
-export const ROUNDS_BEFORE_LONG = 4;
-
-export interface Pomodoro {
-  phase: Phase;
+export interface Countdown {
   remainingMs: number;
-  /** 已完成的专注轮数 */
-  completed: number;
+  durationMs: number;
   running: boolean;
 }
 
-export function durationOf(phase: Phase): number {
-  if (phase === "work") return WORK_MS;
-  if (phase === "break") return BREAK_MS;
-  return LONG_BREAK_MS;
+export interface Stopwatch {
+  elapsedMs: number;
+  running: boolean;
 }
 
-export function phaseLabel(phase: Phase): string {
-  if (phase === "work") return "专注";
-  if (phase === "break") return "短休";
-  return "长休";
+export function clampMinutes(minutes: number): number {
+  if (!Number.isFinite(minutes)) return DEFAULT_MINUTES;
+  return Math.min(Math.max(Math.round(minutes), MIN_MINUTES), MAX_MINUTES);
 }
 
-export function initialPomodoro(): Pomodoro {
-  return { phase: "work", remainingMs: WORK_MS, completed: 0, running: false };
+export function createCountdown(minutes: number): Countdown {
+  const safe = clampMinutes(minutes);
+  return { remainingMs: safe * 60_000, durationMs: safe * 60_000, running: false };
 }
 
-export function toggleRunning(state: Pomodoro): Pomodoro {
-  return { ...state, running: !state.running };
-}
-
-/**
- * 推进 deltaMs。只有 running 时才走表；
- * 跨过 0 就切到下一阶段并停表，剩余时间按新阶段重置。
- */
-export function advance(state: Pomodoro, deltaMs: number): Pomodoro {
+export function tickCountdown(state: Countdown, deltaMs: number): Countdown {
   if (!state.running || deltaMs <= 0) return state;
-
   const remaining = state.remainingMs - deltaMs;
   if (remaining > 0) return { ...state, remainingMs: remaining };
+  return { ...state, remainingMs: 0, running: false };
+}
 
-  if (state.phase === "work") {
-    const completed = state.completed + 1;
-    const nextPhase: Phase =
-      completed % ROUNDS_BEFORE_LONG === 0 ? "long" : "break";
-    return {
-      phase: nextPhase,
-      remainingMs: durationOf(nextPhase),
-      completed,
-      running: false,
-    };
-  }
+export function createStopwatch(): Stopwatch {
+  return { elapsedMs: 0, running: false };
+}
 
-  return { ...state, phase: "work", remainingMs: WORK_MS, running: false };
+export function tickStopwatch(state: Stopwatch, deltaMs: number): Stopwatch {
+  if (!state.running || deltaMs <= 0) return state;
+  return { ...state, elapsedMs: state.elapsedMs + deltaMs };
 }
 
 export function formatClock(ms: number): string {
@@ -70,4 +50,11 @@ export function formatClock(ms: number): string {
   const minutes = Math.floor(total / 60);
   const seconds = total % 60;
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+/** 正计时记分时取整到分钟；不足 5 分钟不计入，避免刷时长。 */
+export function countableMinutes(elapsedMs: number): number {
+  const minutes = Math.floor(elapsedMs / 60_000);
+  if (minutes < MIN_MINUTES) return 0;
+  return Math.min(minutes, MAX_MINUTES);
 }

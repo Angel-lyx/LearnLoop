@@ -1,18 +1,184 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlmodel import Session, select
 
 from ..auth import get_current_user, owned
 from ..db import get_session
-from ..models import FocusSession, Task, User
+from ..models import (
+    FocusMember,
+    FocusRoom,
+    FocusSession,
+    Task,
+    User,
+    utcnow,
+)
 from ..schemas_focus import FocusCreate, FocusRead, FocusSummary
+from ..schemas_room import RoomCreate, RoomHeartbeat, RoomRead
 from ..services.pet import award_safe
 
 router = APIRouter(prefix="/api/focus", tags=["focus"])
 
 # 完成一个番茄的积分，与产品说明 §3.2 一致
 FOCUS_POINTS = 15
+
+# 邀请码去掉了容易看错的 I/O/0/1
+CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+CODE_LENGTH = 6
+ONLINE_SECONDS = 90
+
+
+def _naive(moment: datetime) -> datetime:
+    """SQLite 取回的时间没有时区，统一按 UTC 朴素时间比较。"""
+    return moment.replace(tzinfo=None) if moment.tzinfo else moment
+
+
+def _new_code(session: Session) -> str:
+    import random
+
+    for _ in range(10):
+        code = "".join(random.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
+        exists = session.exec(select(FocusRoom).where(FocusRoom.code == code)).first()
+        if exists is None:
+            return code
+    raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "邀请码生成失败，请重试")
+
+
+def _room_or_404(session: Session, code: str) -> FocusRoom:
+    room = session.exec(
+        select(FocusRoom).where(FocusRoom.code == code.strip().upper())
+    ).first()
+    if room is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "自习室不存在，邀请码可能有误")
+    return room
+
+
+def _touch_member(
+    session: Session, room: FocusRoom, user_id: int, status_value: str
+) -> FocusMember:
+    member = session.exec(
+        select(FocusMember).where(
+            FocusMember.room_id == room.id, FocusMember.user_id == user_id
+        )
+    ).first()
+    if member is None:
+        member = FocusMember(room_id=room.id, user_id=user_id)
+        session.add(member)
+    member.status = status_value
+    member.last_seen_at = utcnow()
+    session.add(member)
+    return member
+
+
+def _room_payload(session: Session, room: FocusRoom) -> dict:
+    today = date.today()
+    members = session.exec(
+        select(FocusMember).where(FocusMember.room_id == room.id)
+    ).all()
+
+    cutoff = _naive(utcnow()) - timedelta(seconds=ONLINE_SECONDS)
+    online = [row for row in members if _naive(row.last_seen_at) >= cutoff]
+
+    payload_members = []
+    for member in online:
+        user = session.get(User, member.user_id)
+        if user is None:
+            continue
+        minutes = sum(
+            row.minutes
+            for row in session.exec(
+                select(FocusSession).where(
+                    FocusSession.user_id == member.user_id,
+                    FocusSession.day == today,
+                    FocusSession.kind == "focus",
+                )
+            ).all()
+        )
+        payload_members.append(
+            {
+                "username": user.username,
+                "status": member.status,
+                "minutes_today": minutes,
+                "is_owner": member.user_id == room.owner_id,
+            }
+        )
+
+    return {
+        "code": room.code,
+        "title": room.title,
+        "closed": room.closed,
+        "members": payload_members,
+    }
+
+
+@router.post("/rooms", response_model=RoomRead, status_code=status.HTTP_201_CREATED)
+def create_room(
+    payload: RoomCreate,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    room = FocusRoom(
+        owner_id=user.id, code=_new_code(session), title=payload.title.strip() or "自习室"
+    )
+    session.add(room)
+    session.flush()
+    _touch_member(session, room, user.id, "idle")
+    session.commit()
+    session.refresh(room)
+    return _room_payload(session, room)
+
+
+@router.post("/rooms/{code}/join", response_model=RoomRead)
+def join_room(
+    code: str,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    room = _room_or_404(session, code)
+    if room.closed:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "这个自习室已经关闭")
+    _touch_member(session, room, user.id, "idle")
+    session.commit()
+    return _room_payload(session, room)
+
+
+@router.post("/rooms/{code}/heartbeat", response_model=RoomRead)
+def heartbeat(
+    code: str,
+    payload: RoomHeartbeat,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    room = _room_or_404(session, code)
+    if room.closed:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "这个自习室已经关闭")
+    _touch_member(session, room, user.id, payload.status)
+    session.commit()
+    return _room_payload(session, room)
+
+
+@router.get("/rooms/{code}", response_model=RoomRead)
+def read_room(
+    code: str,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    room = _room_or_404(session, code)
+    return _room_payload(session, room)
+
+
+@router.delete("/rooms/{code}", status_code=status.HTTP_204_NO_CONTENT)
+def close_room(
+    code: str,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> None:
+    room = _room_or_404(session, code)
+    if room.owner_id != user.id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "只有创建者能关闭自习室")
+    room.closed = True
+    session.add(room)
+    session.commit()
 
 
 @router.post(

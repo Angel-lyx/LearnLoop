@@ -203,6 +203,34 @@ class DailyQuote(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
 
 
+class FocusRoom(SQLModel, table=True):
+    """自习室。邀请靠 6 位邀请码，成员状态靠心跳维持。"""
+
+    __table_args__ = (UniqueConstraint("code", name="uq_focus_room_code"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    owner_id: int = Field(index=True, foreign_key="user.id")
+    code: str = Field(index=True, max_length=8)
+    title: str = Field(default="自习室", max_length=60)
+    closed: bool = Field(default=False)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class FocusMember(SQLModel, table=True):
+    """自习室成员与在场状态。last_seen_at 超过 90 秒即视为离开。"""
+
+    __table_args__ = (
+        UniqueConstraint("room_id", "user_id", name="uq_focus_member"),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    room_id: int = Field(index=True, foreign_key="focusroom.id")
+    user_id: int = Field(index=True, foreign_key="user.id")
+    status: str = Field(default="idle", max_length=16)  # focus / break / idle
+    joined_at: datetime = Field(default_factory=utcnow)
+    last_seen_at: datetime = Field(default_factory=utcnow)
+
+
 class FocusSession(SQLModel, table=True):
     """一次专注番茄。只记完成的，中途放弃的不落库。"""
 

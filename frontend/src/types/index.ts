@@ -237,6 +237,20 @@ export interface FocusResult {
   awarded: number;
 }
 
+export interface RoomMember {
+  username: string;
+  status: "focus" | "break" | "idle";
+  minutes_today: number;
+  is_owner: boolean;
+}
+
+export interface RoomState {
+  code: string;
+  title: string;
+  closed: boolean;
+  members: RoomMember[];
+}
+
 export interface ArenaQuestion {
   key: string;
   mistake_id: number;

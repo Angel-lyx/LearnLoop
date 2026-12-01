@@ -1,75 +1,72 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  BREAK_MS,
-  LONG_BREAK_MS,
-  ROUNDS_BEFORE_LONG,
-  WORK_MS,
-  advance,
-  durationOf,
+  MAX_MINUTES,
+  MIN_MINUTES,
+  clampMinutes,
+  countableMinutes,
+  createCountdown,
+  createStopwatch,
   formatClock,
-  initialPomodoro,
-  phaseLabel,
-  toggleRunning,
+  tickCountdown,
+  tickStopwatch,
 } from "./focus";
 
-describe("番茄钟状态机", () => {
-  it("初始是未开始的 25 分钟专注", () => {
-    const state = initialPomodoro();
-    expect(state.phase).toBe("work");
-    expect(state.remainingMs).toBe(WORK_MS);
+describe("倒计时", () => {
+  it("按分钟设定时长", () => {
+    const state = createCountdown(40);
+    expect(state.durationMs).toBe(40 * 60_000);
+    expect(state.remainingMs).toBe(40 * 60_000);
     expect(state.running).toBe(false);
+  });
+
+  it("分钟数会被夹在 5–120", () => {
+    expect(clampMinutes(1)).toBe(MIN_MINUTES);
+    expect(clampMinutes(999)).toBe(MAX_MINUTES);
+    expect(clampMinutes(Number.NaN)).toBe(25);
   });
 
   it("暂停时不走表", () => {
-    const state = initialPomodoro();
-    expect(advance(state, 60_000).remainingMs).toBe(WORK_MS);
+    expect(tickCountdown(createCountdown(25), 1000).remainingMs).toBe(25 * 60_000);
   });
 
-  it("专注结束进入短休并停表", () => {
-    let state = toggleRunning(initialPomodoro());
-    state = advance(state, WORK_MS - 1000);
-    expect(state.phase).toBe("work");
-    expect(state.remainingMs).toBe(1000);
+  it("走到 0 就停表", () => {
+    let state = { ...createCountdown(5), running: true };
+    state = tickCountdown(state, 4 * 60_000);
+    expect(state.remainingMs).toBe(60_000);
+    expect(state.running).toBe(true);
 
-    state = advance(state, 1000);
-    expect(state.phase).toBe("break");
-    expect(state.remainingMs).toBe(BREAK_MS);
-    expect(state.completed).toBe(1);
+    state = tickCountdown(state, 60_000);
+    expect(state.remainingMs).toBe(0);
     expect(state.running).toBe(false);
   });
+});
 
-  it("每四轮进入长休", () => {
-    let state = initialPomodoro();
-    for (let round = 1; round <= ROUNDS_BEFORE_LONG; round += 1) {
-      state = advance(toggleRunning(state), WORK_MS);
-      const expected = round % ROUNDS_BEFORE_LONG === 0 ? "long" : "break";
-      expect(state.phase).toBe(expected);
-      state = advance(toggleRunning(state), durationOf(state.phase));
-    }
-    expect(state.completed).toBe(ROUNDS_BEFORE_LONG);
-    expect(state.phase).toBe("work");
+describe("正计时", () => {
+  it("从 0 开始累加", () => {
+    let state = createStopwatch();
+    expect(state.elapsedMs).toBe(0);
+    state = tickStopwatch({ ...state, running: true }, 30_000);
+    expect(state.elapsedMs).toBe(30_000);
   });
 
-  it("休息结束回到专注", () => {
-    let state = advance(toggleRunning(initialPomodoro()), WORK_MS);
-    state = advance(toggleRunning(state), BREAK_MS);
-    expect(state.phase).toBe("work");
-    expect(state.remainingMs).toBe(WORK_MS);
+  it("暂停后不再累加", () => {
+    const paused = tickStopwatch({ elapsedMs: 1000, running: false }, 5000);
+    expect(paused.elapsedMs).toBe(1000);
+  });
+
+  it("不足 5 分钟不计入", () => {
+    expect(countableMinutes(4 * 60_000)).toBe(0);
+    expect(countableMinutes(5 * 60_000)).toBe(5);
+    expect(countableMinutes(61 * 60_000)).toBe(61);
   });
 });
 
 describe("展示格式", () => {
-  it("剩余时间补零", () => {
+  it("补零到 mm:ss", () => {
     expect(formatClock(0)).toBe("00:00");
     expect(formatClock(59_000)).toBe("00:59");
-    expect(formatClock(WORK_MS)).toBe("25:00");
-    expect(formatClock(LONG_BREAK_MS)).toBe("15:00");
-  });
-
-  it("阶段名", () => {
-    expect(phaseLabel("work")).toBe("专注");
-    expect(phaseLabel("break")).toBe("短休");
-    expect(phaseLabel("long")).toBe("长休");
+    expect(formatClock(25 * 60_000)).toBe("25:00");
+    expect(formatClock(125 * 60_000)).toBe("125:00");
   });
 });
