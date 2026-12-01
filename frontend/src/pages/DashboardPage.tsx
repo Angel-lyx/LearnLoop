@@ -165,12 +165,20 @@ export default function DashboardPage() {
       <section className="card p-5">
         <div className="flex items-center justify-between">
           <h2 className="section-title">学科速览</h2>
-          <Link
-            to="/subjects"
-            className="text-xs font-medium text-brand-600 hover:text-brand-700"
-          >
-            管理学科 →
-          </Link>
+          <div className="flex items-center gap-3">
+            <Link
+              to="/galaxy"
+              className="text-xs font-medium text-brand-600 hover:text-brand-700"
+            >
+              看星系 →
+            </Link>
+            <Link
+              to="/subjects"
+              className="text-xs font-medium text-brand-600 hover:text-brand-700"
+            >
+              管理学科 →
+            </Link>
+          </div>
         </div>
 
         {subjects.length === 0 ? (

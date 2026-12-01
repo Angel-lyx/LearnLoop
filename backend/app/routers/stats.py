@@ -54,6 +54,75 @@ def _night_ratio(moments: list[datetime]) -> float:
     return round(night / len(moments), 3)
 
 
+@router.get("/galaxy")
+def galaxy(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """学科星系的节点与连线：学科是恒星，资料与错题是环绕它的卫星。"""
+    subjects = session.exec(
+        select(Subject).where(Subject.user_id == user.id)
+    ).all()
+    materials = session.exec(
+        select(Material).where(Material.user_id == user.id)
+    ).all()
+    mistakes = session.exec(
+        select(Mistake).where(Mistake.user_id == user.id)
+    ).all()
+
+    by_subject: Counter[int] = Counter(row.subject_id for row in materials)
+    nodes: list[dict] = []
+    links: list[dict] = []
+
+    for subject in subjects:
+        nodes.append(
+            {
+                "id": f"s{subject.id}",
+                "type": "subject",
+                "label": subject.name,
+                "subject_id": subject.id,
+                "size": 18 + min(by_subject[subject.id], 6) * 3,
+                "color": subject.color,
+            }
+        )
+
+    # 节点太多时只保留学科层，避免低端机卡顿
+    if len(subjects) + len(materials) + len(mistakes) > 150:
+        return {"nodes": nodes, "links": links}
+
+    for material in materials:
+        nodes.append(
+            {
+                "id": f"m{material.id}",
+                "type": "material",
+                "label": material.title,
+                "subject_id": material.subject_id,
+                "size": 6 + min(material.page_count, 20) / 4,
+                "color": "#8FA9D6",
+            }
+        )
+        links.append(
+            {"source": f"s{material.subject_id}", "target": f"m{material.id}"}
+        )
+
+    for mistake in mistakes:
+        nodes.append(
+            {
+                "id": f"x{mistake.id}",
+                "type": "mistake",
+                "label": mistake.question[:40] or "错题",
+                "subject_id": mistake.subject_id,
+                "size": 5,
+                "color": "#D08A7A" if mistake.status != "mastered" else "#B9C4B0",
+            }
+        )
+        links.append(
+            {"source": f"s{mistake.subject_id}", "target": f"x{mistake.id}"}
+        )
+
+    return {"nodes": nodes, "links": links}
+
+
 @router.get("/wrapped")
 def wrapped(
     start: date | None = Query(default=None),

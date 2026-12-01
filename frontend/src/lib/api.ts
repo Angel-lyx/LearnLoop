@@ -1,3 +1,4 @@
+import type { GalaxyLink, GalaxyNode } from "./galaxy";
 import type {
   AIPlan,
   AISettings,
@@ -284,6 +285,8 @@ export const statsApi = {
     const suffix = query.toString();
     return api.get<WrappedStats>(`/stats/wrapped${suffix ? `?${suffix}` : ""}`);
   },
+  galaxy: () =>
+    api.get<{ nodes: GalaxyNode[]; links: GalaxyLink[] }>("/stats/galaxy"),
 };
 
 export const settingsApi = {

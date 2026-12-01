@@ -87,3 +87,27 @@ def test_stats_are_isolated(client, other_client, subject):
     )
     assert client.get("/api/stats/wrapped").json()["mistakes"] == 1
     assert other_client.get("/api/stats/wrapped").json()["mistakes"] == 0
+
+
+def test_galaxy_builds_nodes_and_links(client, subject):
+    client.post(
+        f"/api/subjects/{subject['id']}/materials",
+        files={"file": ("note.pdf", b"%PDF-1.4 test", "application/pdf")},
+    )
+    client.post(
+        f"/api/subjects/{subject['id']}/mistakes",
+        json={"question": "求极限", "answer": "1"},
+    )
+
+    body = client.get("/api/stats/galaxy").json()
+    kinds = [node["type"] for node in body["nodes"]]
+    assert kinds.count("subject") == 1
+    assert kinds.count("material") == 1
+    assert kinds.count("mistake") == 1
+    assert len(body["links"]) == 2
+    assert all(link["source"].startswith("s") for link in body["links"])
+
+
+def test_galaxy_is_empty_for_new_account(client):
+    body = client.get("/api/stats/galaxy").json()
+    assert body == {"nodes": [], "links": []}

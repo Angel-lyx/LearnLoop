@@ -6,6 +6,7 @@ import { setUnauthorizedHandler } from "./lib/api";
 import ArenaPage from "./pages/ArenaPage";
 import DashboardPage from "./pages/DashboardPage";
 import FocusPage from "./pages/FocusPage";
+import GalaxyPage from "./pages/GalaxyPage";
 import LoginPage from "./pages/LoginPage";
 import MaterialViewerPage from "./pages/MaterialViewerPage";
 import ResearchPage from "./pages/ResearchPage";
@@ -57,6 +58,7 @@ function Workspace() {
         <Route path="review" element={<ReviewPage />} />
         <Route path="arena" element={<ArenaPage />} />
         <Route path="wrapped" element={<WrappedPage />} />
+        <Route path="galaxy" element={<GalaxyPage />} />
         <Route path="search" element={<SearchPage />} />
         <Route path="research" element={<ResearchPage />} />
         <Route path="settings" element={<SettingsPage />} />
