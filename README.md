@@ -5,6 +5,7 @@
 
 支持多账号：每个人的学科、资料、错题、成绩互相隔离，登录后才能访问自己的数据。
 
+- 项目简介：[docs/项目简介.md](docs/项目简介.md)（按新闻三要素写的一页纸说明，Word 版：`docs/LearnLoop-项目简介.docx`）
 - 产品设计：[docs/product-design.md](docs/product-design.md)（Word 版：`docs/LearnLoop-产品设计文档.docx`）
 - 多人协作怎么改代码：[CONTRIBUTING.md](CONTRIBUTING.md)
 - 技术栈：React 19 + TypeScript + Vite / FastAPI + SQLModel + SQLite / DeepSeek API
@@ -138,7 +139,7 @@ Caddy 会自动申请 Let's Encrypt 证书，80/443 直接可用。
 backend/            FastAPI 服务
   app/routers/      认证、学科、资料、错题、考试、任务、导图、保研、搜索、备份
   app/services/     LLM 客户端、计划排期、成绩计算
-  tests/            pytest（151 项）
+  tests/            pytest（153 项）
   data/             运行时 SQLite 与上传文件（不提交）
 frontend/           React 应用
   src/pages/        页面（含登录页）
@@ -153,10 +154,10 @@ scripts/            文档校验与转换脚本
 ## 测试
 
 ```bash
-cd backend  && .venv/Scripts/python.exe -m pytest     # 151 passed
+cd backend  && .venv/Scripts/python.exe -m pytest     # 153 passed
 cd frontend && pnpm test                              # 54 passed
 cd frontend && pnpm build                             # 类型检查 + 打包
-node scripts/check-docs.mjs                           # 文档结构校验
+node scripts/check-docs.mjs                           # 文档结构校验（设计文档 + 项目简介）
 ```
 
 浏览器端到端（先启动前后端）：

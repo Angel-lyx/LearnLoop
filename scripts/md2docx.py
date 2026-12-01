@@ -1,8 +1,10 @@
 #!/usr/bin/env python
-"""把 docs/product-design.md 转成排版好的 Word 文档。
+"""把 Markdown 文档转成排版好的 Word 文档（封面标题 + 正文 + 页脚页码）。
 
 用法：
     python scripts/md2docx.py docs/product-design.md "docs/LearnLoop-产品设计文档.docx"
+    python scripts/md2docx.py docs/项目简介.md "docs/LearnLoop-项目简介.docx" \\
+        --title "LearnLoop" --subtitle "面向本科生的学习管理与保研规划工作台 · 项目简介"
 """
 import re
 import sys
@@ -100,7 +102,7 @@ def add_table(doc, rows):
     doc.add_paragraph()
 
 
-def convert(md_path: Path, out_path: Path):
+def convert(md_path: Path, out_path: Path, title: str = "LearnLoop", subtitle: str = "学习管理与保研规划平台 · 产品设计文档"):
     text = md_path.read_text(encoding="utf-8")
     lines = text.split("\n")
 
@@ -121,16 +123,16 @@ def convert(md_path: Path, out_path: Path):
         st.font.size = Pt({1: 18, 2: 14, 3: 12, 4: 11}[lvl])
 
     # 标题页
-    title = doc.add_paragraph()
-    title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = title.add_run("LearnLoop")
+    title_para = doc.add_paragraph()
+    title_para.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    run = title_para.add_run(title)
     run.bold = True
     run.font.size = Pt(28)
     set_east_asia(run, BODY_FONT)
 
     sub = doc.add_paragraph()
     sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r = sub.add_run("学习管理与保研规划平台 · 产品设计文档")
+    r = sub.add_run(subtitle)
     r.font.size = Pt(13)
     r.font.color.rgb = RGBColor(0x60, 0x60, 0x60)
     set_east_asia(r, BODY_FONT)
@@ -256,8 +258,33 @@ def convert(md_path: Path, out_path: Path):
     return doc
 
 
+def parse_args(argv: list[str]) -> tuple[Path, Path, str, str]:
+    """位置参数是输入/输出路径，--title 与 --subtitle 覆盖封面标题。"""
+    positional: list[str] = []
+    title = "LearnLoop"
+    subtitle = "学习管理与保研规划平台 · 产品设计文档"
+
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        if arg in ("--title", "--subtitle"):
+            if i + 1 >= len(argv):
+                raise SystemExit(f"{arg} 需要一个值")
+            if arg == "--title":
+                title = argv[i + 1]
+            else:
+                subtitle = argv[i + 1]
+            i += 2
+            continue
+        positional.append(arg)
+        i += 1
+
+    src = Path(positional[0] if positional else "docs/product-design.md")
+    dst = Path(positional[1] if len(positional) > 1 else "docs/LearnLoop-产品设计文档.docx")
+    return src, dst, title, subtitle
+
+
 if __name__ == "__main__":
-    src = Path(sys.argv[1] if len(sys.argv) > 1 else "docs/product-design.md")
-    dst = Path(sys.argv[2] if len(sys.argv) > 2 else "docs/LearnLoop-产品设计文档.docx")
-    convert(src, dst)
+    src, dst, title, subtitle = parse_args(sys.argv[1:])
+    convert(src, dst, title=title, subtitle=subtitle)
     print(f"OK -> {dst}")
