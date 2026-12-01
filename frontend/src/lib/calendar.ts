@@ -9,8 +9,8 @@ export interface CalendarExam {
 }
 
 export type CalendarEntry =
-  | { type: "exam"; title: string }
-  | { type: "task"; title: string; done: boolean }
+  | { type: "exam"; id: number; title: string }
+  | { type: "task"; id: number; title: string; done: boolean }
   | { type: "mistake"; title: string }
   | { type: "annotation"; count: number }
   | { type: "focus"; minutes: number };

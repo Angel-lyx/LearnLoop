@@ -132,6 +132,8 @@ def test_calendar_separates_done_and_planned(client, subject):
         item["type"] == "task" and item["title"] == "计划中的任务" and not item["done"]
         for item in day["entries"]
     )
+    task_entry = next(item for item in day["entries"] if item["type"] == "task")
+    assert task_entry["id"] == task["id"]
 
     client.patch(f"/api/tasks/{task['id']}", json={"done": True})
     updated = client.get("/api/stats/calendar?month=2030-01").json()

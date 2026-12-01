@@ -105,7 +105,7 @@ def calendar(
                 entry["tasks_done"] += 1
             entry["tasks_planned"] += 1
             entry["entries"].append(
-                {"type": "task", "title": task.title, "done": task.done}
+                {"type": "task", "id": task.id, "title": task.title, "done": task.done}
             )
 
     for annotation in session.exec(
@@ -140,7 +140,9 @@ def calendar(
             entry["exams"].append(
                 {"title": exam.title, "subject_id": exam.subject_id}
             )
-            entry["entries"].append({"type": "exam", "title": exam.title})
+            entry["entries"].append(
+                {"type": "exam", "id": exam.id, "title": exam.title}
+            )
 
     # 批注与专注是累积量，聚合成一条，避免一天几十条把面板刷爆
     for entry in days.values():

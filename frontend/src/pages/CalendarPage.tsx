@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { statsApi } from "../lib/api";
+import { examsApi, statsApi, tasksApi } from "../lib/api";
 import {
   buildMonthGrid,
   isFuture,
@@ -34,6 +34,9 @@ export default function CalendarPage() {
   const [data, setData] = useState<CalendarPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [newTitle, setNewTitle] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -57,6 +60,57 @@ export default function CalendarPage() {
   const summary = useMemo(() => summarize(data?.days ?? {}), [data]);
   const today = data?.today ?? new Date().toISOString().slice(0, 10);
   const selectedDay = selected ? data?.days[selected] : undefined;
+
+  async function reload() {
+    try {
+      setData(await statsApi.calendar(month));
+      setNotice(null);
+    } catch {
+      setNotice("刷新失败，稍后再试");
+    }
+  }
+
+  async function addTask() {
+    if (!selected) return;
+    const title = newTitle.trim();
+    if (!title) return;
+
+    setBusy(true);
+    try {
+      await tasksApi.create({ title, due_date: selected });
+      setNewTitle("");
+      await reload();
+    } catch {
+      setNotice("这条任务没加上，检查一下网络");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeTask(taskId: number) {
+    setBusy(true);
+    try {
+      await tasksApi.remove(taskId);
+      await reload();
+    } catch {
+      setNotice("删除失败，稍后再试");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeExam(examId: number) {
+    if (!window.confirm("删除这场考试？它关联的计划任务也会一起删掉。")) return;
+    setBusy(true);
+    try {
+      await examsApi.remove(examId);
+      await reload();
+    } catch {
+      setNotice("删除失败，稍后再试");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const [year, monthNumber] = month.split("-");
 
@@ -238,6 +292,20 @@ export default function CalendarPage() {
                     {ENTRY_LABEL[entry.type].icon}
                   </span>
                   <span className="min-w-0 flex-1">{entryText(entry)}</span>
+                  {(entry.type === "task" || entry.type === "exam") && (
+                    <button
+                      onClick={() =>
+                        entry.type === "task"
+                          ? void removeTask(entry.id)
+                          : void removeExam(entry.id)
+                      }
+                      disabled={busy}
+                      aria-label={`删除 ${entry.title}`}
+                      className="shrink-0 text-[11px] text-ink-300 transition-colors hover:text-red-500 disabled:opacity-40"
+                    >
+                      删除
+                    </button>
+                  )}
                   <span className="shrink-0 text-[11px] text-ink-400">
                     {ENTRY_LABEL[entry.type].name}
                   </span>
@@ -245,6 +313,31 @@ export default function CalendarPage() {
               ))}
             </ul>
           )}
+
+          <div className="mt-4 border-t border-dashed border-paper-200 pt-3">
+            <div className="flex gap-2">
+              <input
+                value={newTitle}
+                onChange={(event) => setNewTitle(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") void addTask();
+                }}
+                maxLength={200}
+                placeholder={`给 ${selectedDay.date} 加一条任务`}
+                className="min-w-0 flex-1 rounded-lg border border-paper-200 px-3 py-2 text-[12px] outline-none focus:border-brand-500"
+              />
+              <button
+                onClick={() => void addTask()}
+                disabled={busy || !newTitle.trim()}
+                className="rounded-lg bg-brand-500 px-4 py-2 text-[12px] font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+              >
+                添加
+              </button>
+            </div>
+            {notice && (
+              <p className="mt-2 text-[11px] text-red-500">{notice}</p>
+            )}
+          </div>
         </section>
       )}
     </div>
